@@ -78,7 +78,12 @@ keel_parse_cmdline() {
                 case "$_keel_secs" in
                     ''|*[!0-9]*) _keel_warn "invalid keel.timeout=$_keel_name:$_keel_secs, ignored"; continue ;;
                 esac
-                if [ "$_keel_secs" -lt 1 ]; then
+                _keel_secs=${_keel_secs#"${_keel_secs%%[!0]*}"}
+                [ -n "$_keel_secs" ] || _keel_secs=0
+                if [ "${#_keel_secs}" -gt 3 ]; then
+                    _keel_secs=600
+                    _keel_warn "keel.timeout=$_keel_name out of range, clamped to 600"
+                elif [ "$_keel_secs" -lt 1 ]; then
                     _keel_secs=1
                     _keel_warn "keel.timeout=$_keel_name:0 clamped to 1"
                 elif [ "$_keel_secs" -gt 600 ]; then
@@ -95,6 +100,8 @@ keel_parse_cmdline() {
                 ;;
             keel.mode=*)
                 _keel_dupe mode "duplicate keel.mode=, using last value"
+                ;;
+            keel.install.disk=*|keel.install.source=*)
                 ;;
             keel.*)
                 _keel_key=${_keel_arg%%=*}
