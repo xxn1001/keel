@@ -58,7 +58,7 @@ v1 不做签名/verity；救援是唯一安全网。没有演练过的救援路�
 
 ### 5.1 recovery 分区
 
-- 1 GiB，erofs ro，BusyBox init + shell；`/run`/`/tmp` tmpfs。
+- 1 GiB，erofs ro，BusyBox init + shell；`/run`/`/tmp`/`/mnt` tmpfs。
 - 不依赖 system VG，也不依赖 data。
 - 工具：`lvm2`、`e2fsprogs`、`btrfs-progs`、`erofs-utils`、`dosfstools`（`mkfs.vfat`）、
   `util-linux`（`blkid`、`sfdisk`、`partx`）、`mount`、`dmesg`。
@@ -175,3 +175,4 @@ E3：真机至少做一次“清空 ESP + 恢复”和“破坏 VG 元数据 + r
 | 2026-11-13 | 增加物理 recovery 分区、recovery UKI、initrd fallback |
 | 2026-11-14 | 术语统一：`rescue UKI` 改为 `recovery UKI` |
 | 2026-11-20 | recovery 兼作安装介质与更新执行环境（`keel.mode=`） |
+| 2026-11-29 | 审计：`/mnt` 为 tmpfs；恢复树补 `vgcfgrestore` 和 `e2fsck` |

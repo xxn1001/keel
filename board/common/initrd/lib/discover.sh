@@ -48,6 +48,15 @@ _keel_take_part() {
 keel_discover() {
     _keel_sysfs=${KEEL_SYSFS:-/sys}
     _keel_dev=${KEEL_DEV:-/dev}
+    _keel_expect=${KEEL_EXPECT_DISK:-}
+    if [ -n "$_keel_expect" ]; then
+        _keel_expect_path=$(readlink -f "$_keel_expect" 2>/dev/null || true)
+        if [ -n "$_keel_expect_path" ]; then
+            _keel_expect=${_keel_expect_path##*/}
+        else
+            _keel_expect=${_keel_expect##*/}
+        fi
+    fi
     _KEEL_DISCOVER_REASON=
     KEEL_DISK=
     KEEL_DEV_SYSTEM=
@@ -66,6 +75,9 @@ keel_discover() {
         [ "$_keel_type" = partition ] || continue
         [ "$_keel_name" = system ] || continue
         _keel_disk=$(_keel_disk_of "$_keel_part") || continue
+        if [ -n "$_keel_expect" ] && [ "$_keel_disk" != "$_keel_expect" ]; then
+            continue
+        fi
         _keel_count=$((_keel_count + 1))
         _keel_list="${_keel_list} ${_keel_part}:${_keel_disk}"
         case "$_keel_disks" in
@@ -84,6 +96,9 @@ keel_discover() {
         for _keel_path in $_keel_systems; do
             _keel_part=${_keel_path##*/}
             _keel_disk=$(_keel_disk_of "$_keel_part") || continue
+            if [ -n "$_keel_expect" ] && [ "$_keel_disk" != "$_keel_expect" ]; then
+                continue
+            fi
             _keel_count=$((_keel_count + 1))
             _keel_list="${_keel_list} ${_keel_part}:${_keel_disk}"
             case "$_keel_disks" in
@@ -156,6 +171,39 @@ keel_discover() {
     printf 'keel: discover: disk=%s system=%s recovery=%s data=%s esp=%s\n' \
         "$KEEL_DISK" "$KEEL_DEV_SYSTEM" "$KEEL_DEV_RECOVERY" \
         "$KEEL_DEV_DATA" "$KEEL_DEV_ESP"
+    return 0
+}
+
+# Find a unique recovery partition without requiring a system anchor. Used by
+# keel.recovery=1 and by the rescue path when the system partition is gone.
+keel_discover_recovery() {
+    _keel_sysfs=${KEEL_SYSFS:-/sys}
+    _keel_dev=${KEEL_DEV:-/dev}
+    KEEL_DISK=
+    KEEL_DEV_SYSTEM=
+    KEEL_DEV_RECOVERY=
+    KEEL_DEV_DATA=
+    KEEL_DEV_ESP=
+    _keel_count=0
+
+    for _keel_path in "$_keel_sysfs"/class/block/*/uevent; do
+        [ -f "$_keel_path" ] || continue
+        _keel_part=${_keel_path%/uevent}
+        _keel_part=${_keel_part##*/}
+        _keel_read_uevent "$_keel_path"
+        [ "$_keel_type" = partition ] || continue
+        [ "$_keel_name" = recovery ] || continue
+        _keel_disk=$(_keel_disk_of "$_keel_part") || continue
+        _keel_count=$((_keel_count + 1))
+        if [ "$_keel_count" -gt 1 ]; then
+            echo "keel: error: multiple recovery partitions found"
+            return 3
+        fi
+        KEEL_DEV_RECOVERY=$_keel_part
+        KEEL_DISK=$_keel_disk
+    done
+
+    [ "$_keel_count" -eq 1 ] || return 3
     return 0
 }
 

@@ -29,9 +29,9 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 - GPT：`esp`、`recovery`、`system`、`data`。
 - LVM：`system` VG + `root_a`、`root_b`、`etc`。
 - `mkfs.erofs` root_a/root_b/recovery；`mkfs.ext4` etc；`mkfs.btrfs` data + `var`/`home` 子卷。
-- 复制 rootfs；播种 `/etc`；清 machine-id/ssh key。
+- 复制 rootfs；播种 `/etc`；清 machine-id。
 - `bootctl install` + NVRAM。
-- 首启生成 machine-id/ssh host key。
+- 首启生成 machine-id；SSH host key 属于后续网络阶段，不在 v0.1 配置内。
 
 不包含：
 
@@ -62,7 +62,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | `--disk /dev/vdX` | 目标盘 |
 | `--source <dir>` | 载荷目录（U 盘挂载点或任意目录）。**只认目录，不认传输方式** |
 | `--dry-run` | 打印计划，不动盘；允许对普通文件跑（测试用），真实运行只接受块设备 |
-| `--force` | 盘上已有分区时覆盖 |
+| `--force` | 覆盖已有分区表和非激活 VG；激活 VG 必须先 `vgchange -an` |
 | `--timeout <sec>` | 每步等待的上限，默认 60；没有无限循环 |
 | `efibootmgr`/`bootctl` | NVRAM |
 
@@ -71,7 +71,8 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 0. 运行环境：从 `recovery.cpio` 启动（`keel.mode=install`），RAM 里跑，目标盘是一块空盘。
    载荷来自 `--source`；这个目录可以是 U 盘挂载点，也可以是 QEMU 挂进来的第二块盘。
    安装器**只认目录**，不关心载荷是 U 盘、9p 还是别的什么。
-1. 拒绝：不是块设备、已被挂载、上面已有激活的 VG、小于 8 GiB、`--source` 里缺文件。
+1. 拒绝：不是整块磁盘或块设备、已被挂载、上面已有 VG 且未给 `--force`
+   或该 VG 仍处于激活状态、小于 8 GiB、`--source` 里缺文件或不是有效镜像。
 2. `wipefs -a`；`sfdisk` 写 GPT：p1 `esp` 1 GiB (`EF00`)、p2 `recovery` 1 GiB (`8300`)、
    p3 `system` 6 GiB (`8E00`)、p4 `data` 到盘尾 (`8300`)，1 MiB 对齐。
 3. `partx -a`，然后调 `/sbin/keel-discover`（复用 initrd 的 `discover.sh`），
@@ -98,7 +99,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
    `tries: 10 left`），但 boot loader 另报一个 `keel-a+10.efi` 条目；
    `default keel-a.efi` 不选中 counted 条目，启动会落到排序后的 `keel-b`。
    `default keel-a*` 同时匹配 `keel-a+10.efi` 和 bless 后的 `keel-a.efi`。
-9. 首启生成 machine-id/ssh host key。
+9. 首启生成 machine-id。SSH host key 属于后续网络阶段，不在 v0.1 配置内。
 
 验收也按这个切：**V4a 只验内容**（`sfdisk -d`、`lvs`、`blkid`、`dump.erofs`、
 挂上 root 看 `/etc` 与 `/usr/etc`），**V4b 才验启动**。
@@ -142,7 +143,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | 失败 | 处理 |
 |---|---|
 | 选错盘 | 拒绝当前根盘；二次确认 |
-| LVM 创建失败 | 停止；清 GPT 重来 |
+| LVM 创建失败 | 停止；`vgchange -an` + `vgremove`（如仍有 VG）+ `wipefs` 后重来 |
 | btrfs 子卷失败 | 停止；清 data 重来 |
 | ESP 安装失败 | 检查 vfat/`systemd-bootx64.efi` |
 | NVRAM 没写 | `efibootmgr` 手动加；rescue |
@@ -180,3 +181,4 @@ E2：空盘（qcow2）安装 → 首启 → 重启；E3：目标服务器（保�
 | 2026-11-13 | 新 GPT/LVM/btrfs/recovery；fstab 注释 |
 | 2026-11-20 | 移入 recovery 树；`--payload` 改 `--source`；v0.1 出非交互最小版 |
 | 2026-11-20 | `/etc` 播种改为"先写 root，再从挂载的 root 复制"；明确不用 `etc.tar`、不 loop 挂镜像 |
+| 2026-11-29 | 审计：`--force` 覆盖非激活 VG；拒绝整盘以外的设备；校验载荷镜像和 manifest |

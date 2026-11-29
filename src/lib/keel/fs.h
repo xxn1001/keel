@@ -10,6 +10,7 @@ unsigned long long keel_path_size(const char *path);
 int keel_wait_for_path(const char *path, unsigned timeout);
 void keel_sleep_ms(unsigned ms);
 int keel_path_is_mounted(const char *path);
+int keel_path_is_partition(const char *path);
 int keel_path_device_size(const char *path, unsigned long long *size);
 int keel_path_sector_size(const char *path, unsigned *size);
 int keel_path_has_partition_table(const char *path);

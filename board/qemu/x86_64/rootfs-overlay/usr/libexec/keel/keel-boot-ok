@@ -40,7 +40,7 @@ failed=$(systemctl list-units --state=failed --no-legend --no-pager \
 if /usr/lib/systemd/systemd-bless-boot good; then
     log "blessed slot $slot"
 else
-    log "bless failed; boot-ok still recorded"
+    log "bless failed"
 fi
 
 mkdir -p /var/lib/keel
@@ -48,5 +48,6 @@ boot_id=$(cat /proc/sys/kernel/random/boot_id)
 now=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 printf '%s slot=%s boot_id=%s\n' "$now" "$slot" "$boot_id" \
     > /var/lib/keel/boot-ok
+rm -f /var/lib/keel/boot-repaired
 sync
 log "recorded slot=$slot boot_id=$boot_id"

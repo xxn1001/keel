@@ -22,6 +22,15 @@ EOF
 # Do not ship a machine identity. systemd generates this on first boot.
 : > "${target_dir}/etc/machine-id"
 
+# Root's home is on the data filesystem's home subvolume, not on the
+# read-only erofs root.
+sed -i 's|^root:x:0:0:root:/root:|root:x:0:0:root:/home/root:|' \
+    "${target_dir}/etc/passwd"
+
+# Do not carry a build host's shell history or keys into the image.
+rm -rf "${target_dir}/root"
+install -d -m 0700 "${target_dir}/root"
+
 # Keep a structured factory baseline for future three-way merges. This must
 # run after the edits above. The relative symlinks intentionally stay as they
 # are; compare the baseline without dereferencing links.

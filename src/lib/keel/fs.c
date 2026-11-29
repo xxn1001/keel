@@ -41,14 +41,17 @@ unsigned long long keel_path_size(const char *path)
 
 static int same_device(const char *path, dev_t dev)
 {
-    char link[PATH_MAX];
+    char resolved[PATH_MAX];
+    char link[PATH_MAX + 64];
     char path_sys[PATH_MAX];
     char dev_sys[PATH_MAX];
+    const char *use;
     const char *base;
     size_t len;
 
-    base = strrchr(path, '/');
-    base = base == NULL ? path : base + 1;
+    use = realpath(path, resolved) != NULL ? resolved : path;
+    base = strrchr(use, '/');
+    base = base == NULL ? use : base + 1;
     snprintf(link, sizeof(link), "/sys/class/block/%s", base);
     if (realpath(link, path_sys) == NULL)
         return 0;
@@ -63,27 +66,61 @@ static int same_device(const char *path, dev_t dev)
 int keel_path_is_mounted(const char *path)
 {
     struct stat st;
+    struct stat source_st;
     FILE *fp;
     char line[4096];
+    char source[PATH_MAX];
     int mounted = 0;
 
     if (stat(path, &st) < 0 || !S_ISBLK(st.st_mode))
         return 0;
     fp = fopen("/proc/self/mountinfo", "r");
     if (fp == NULL)
-        return 0;
+        return 1;
     while (fgets(line, sizeof(line), fp) != NULL) {
         unsigned maj, min;
+        char *sep;
 
-        if (sscanf(line, "%*d %*d %u:%u", &maj, &min) != 2)
+        if (sscanf(line, "%*d %*d %u:%u", &maj, &min) == 2 &&
+            same_device(path, makedev(maj, min))) {
+            mounted = 1;
+            break;
+        }
+
+        /*
+         * btrfs reports an anonymous major:minor in mountinfo, so the
+         * device-number check above cannot see it. The superblock source
+         * still names the backing block device.
+         */
+        sep = strstr(line, " - ");
+        if (sep == NULL)
             continue;
-        if (same_device(path, makedev(maj, min))) {
+        if (sscanf(sep + 3, "%*s %4095s", source) != 1 ||
+            source[0] != '/')
+            continue;
+        if (stat(source, &source_st) < 0 || !S_ISBLK(source_st.st_mode))
+            continue;
+        if (same_device(path, source_st.st_rdev)) {
             mounted = 1;
             break;
         }
     }
     fclose(fp);
     return mounted;
+}
+
+int keel_path_is_partition(const char *path)
+{
+    char resolved[PATH_MAX];
+    char link[PATH_MAX + 64];
+    const char *use;
+    const char *base;
+
+    use = realpath(path, resolved) != NULL ? resolved : path;
+    base = strrchr(use, '/');
+    base = base == NULL ? use : base + 1;
+    snprintf(link, sizeof(link), "/sys/class/block/%s/partition", base);
+    return access(link, F_OK) == 0;
 }
 
 int keel_path_device_size(const char *path, unsigned long long *size)
@@ -155,6 +192,13 @@ int keel_path_has_partition_table(const char *path)
     if (fd < 0)
         return -1;
     n = pread(fd, buf, sizeof(buf), 0);
+    if (n < 0) {
+        int saved = errno;
+
+        close(fd);
+        errno = saved;
+        return -1;
+    }
     close(fd);
     if (n < 512)
         return 0;
@@ -223,6 +267,7 @@ int keel_write_image(const char *source, const char *target,
 {
     unsigned long long source_size = keel_path_size(source);
     unsigned long long target_size = 0;
+    unsigned long long total = 0;
     char *buf;
     int in;
     int out;
@@ -242,6 +287,12 @@ int keel_write_image(const char *source, const char *target,
     }
     if (ioctl(out, BLKGETSIZE64, &target_size) < 0) {
         keel_err("cannot size %s: %s", target, strerror(errno));
+        close(in);
+        close(out);
+        return -1;
+    }
+    if (source_size == 0) {
+        keel_err("%s is empty", source);
         close(in);
         close(out);
         return -1;
@@ -271,6 +322,7 @@ int keel_write_image(const char *source, const char *target,
         }
         if (n == 0)
             break;
+        total += (unsigned long long)n;
         if (write_all(out, buf, (size_t)n) < 0) {
             keel_err("write %s: %s", target, strerror(errno));
             rc = -1;
@@ -278,6 +330,11 @@ int keel_write_image(const char *source, const char *target,
         }
     }
     free(buf);
+    if (rc == 0 && total != source_size) {
+        keel_err("%s changed size while reading (%llu != %llu)", source,
+                 total, source_size);
+        rc = -1;
+    }
     if (rc == 0 && fsync(out) < 0) {
         keel_err("fsync %s: %s", target, strerror(errno));
         rc = -1;

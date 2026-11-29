@@ -162,14 +162,19 @@ static int make_dir(struct ctx *ctx, const char *path, mode_t mode)
     return 0;
 }
 
-static int disk_has_vg(const char *disk, unsigned timeout)
+static int disk_has_vg(const char *disk, unsigned timeout, char *vg_out,
+                       size_t vg_size)
 {
-    char out[4096];
+    char out[65536];
     char *argv[] = { "pvs", "--noheadings", "--options",
                      "pv_name,vg_name", NULL };
     char *line;
     char *save = NULL;
+    int on_disk = 0;
+    int system_elsewhere = 0;
 
+    if (vg_out != NULL && vg_size > 0)
+        vg_out[0] = '\0';
     {
         int rc = keel_capture_timeout(argv, out, sizeof(out), timeout);
 
@@ -194,27 +199,131 @@ static int disk_has_vg(const char *disk, unsigned timeout)
             vg++;
         if (*vg == '\0')
             continue;
-        if (keel_path_belongs_to(pv, disk))
+        if (keel_path_belongs_to(pv, disk)) {
+            on_disk = 1;
+            if (vg_out != NULL && vg_size > 0 && vg_out[0] == '\0')
+                snprintf(vg_out, vg_size, "%s", vg);
+        } else if (strcmp(vg, "system") == 0) {
+            system_elsewhere = 1;
+        }
+    }
+    if (system_elsewhere)
+        return 2;
+    return on_disk;
+}
+
+static int vg_is_active(const char *vg, unsigned timeout)
+{
+    char out[4096];
+    char *argv[] = { "lvs", "--noheadings", "--options", "lv_active",
+                     (char *)vg, NULL };
+    char *line;
+    char *save = NULL;
+    int rc;
+
+    rc = keel_capture_timeout(argv, out, sizeof(out), timeout);
+    if (rc != 0)
+        return rc == 124 ? 124 : -1;
+    for (line = strtok_r(out, "\n", &save); line != NULL;
+         line = strtok_r(NULL, "\n", &save)) {
+        while (*line == ' ' || *line == '\t')
+            line++;
+        if (strcmp(line, "active") == 0)
             return 1;
+    }
+    return 0;
+}
+
+static int check_magic(const char *path, off_t offset,
+                       const unsigned char *magic, size_t len)
+{
+    unsigned char buf[8];
+    int fd;
+    ssize_t n;
+
+    if (len > sizeof(buf))
+        return -1;
+    fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    n = pread(fd, buf, len, offset);
+    close(fd);
+    if (n != (ssize_t)len)
+        return -1;
+    return memcmp(buf, magic, len) == 0 ? 0 : -1;
+}
+
+static int check_manifest(struct ctx *ctx)
+{
+    char path[PATH_MAX];
+    char line[PATH_MAX];
+    FILE *fp;
+    int found[sizeof(source_files) / sizeof(source_files[0])] = { 0 };
+    size_t i;
+
+    snprintf(path, sizeof(path), "%s/manifest.txt", ctx->source);
+    fp = fopen(path, "r");
+    if (fp == NULL)
+        return 0;
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        char sha[65];
+        char name[256];
+        unsigned long long size;
+        struct stat st;
+        char full[PATH_MAX];
+
+        if (sscanf(line, "%64s %llu %255s", sha, &size, name) != 3)
+            continue;
+        for (i = 0; i < sizeof(source_files) / sizeof(source_files[0]); i++) {
+            if (strcmp(name, source_files[i]) != 0)
+                continue;
+            snprintf(full, sizeof(full), "%s/%s", ctx->source, name);
+            if (stat(full, &st) < 0 ||
+                (unsigned long long)st.st_size != size) {
+                keel_err("manifest size mismatch: %s", full);
+                fclose(fp);
+                return 2;
+            }
+            found[i] = 1;
+        }
+    }
+    fclose(fp);
+    for (i = 0; i < sizeof(source_files) / sizeof(source_files[0]); i++) {
+        if (!found[i]) {
+            keel_err("manifest does not list %s", source_files[i]);
+            return 2;
+        }
     }
     return 0;
 }
 
 static int check_source(struct ctx *ctx)
 {
+    static const unsigned char erofs_magic[] = { 0xe2, 0xe1, 0xf5, 0xe0 };
+    static const unsigned char pe_magic[] = { 'M', 'Z' };
     size_t i;
 
     for (i = 0; i < sizeof(source_files) / sizeof(source_files[0]); i++) {
         char path[PATH_MAX];
         struct stat st;
+        int rc;
 
         snprintf(path, sizeof(path), "%s/%s", ctx->source, source_files[i]);
         if (stat(path, &st) < 0 || !S_ISREG(st.st_mode)) {
             keel_err("missing source file: %s", path);
             return 2;
         }
+        if (i < 2)
+            rc = check_magic(path, 1024, erofs_magic,
+                             sizeof(erofs_magic));
+        else
+            rc = check_magic(path, 0, pe_magic, sizeof(pe_magic));
+        if (rc < 0) {
+            keel_err("not a usable image: %s", path);
+            return 2;
+        }
     }
-    return 0;
+    return check_manifest(ctx);
 }
 
 static int check_disk(struct ctx *ctx)
@@ -233,6 +342,10 @@ static int check_disk(struct ctx *ctx)
     }
     if (ctx->dry_run && !S_ISBLK(st.st_mode) && !S_ISREG(st.st_mode)) {
         keel_err("not a disk or regular file: %s", ctx->disk);
+        return 3;
+    }
+    if (keel_path_is_partition(ctx->disk)) {
+        keel_err("not a whole disk: %s", ctx->disk);
         return 3;
     }
     if (keel_path_device_size(ctx->disk, &ctx->disk_size) < 0) {
@@ -268,13 +381,14 @@ static int check_disk(struct ctx *ctx)
         return 3;
     }
     if (!ctx->dry_run) {
+        char vg_name[128] = "";
         int vg;
 
         if (keel_path_is_mounted(ctx->disk)) {
             keel_err("disk is mounted: %s", ctx->disk);
             return 3;
         }
-        vg = disk_has_vg(ctx->disk, ctx->timeout);
+        vg = disk_has_vg(ctx->disk, ctx->timeout, vg_name, sizeof(vg_name));
         if (vg == 124) {
             keel_err("pvs timed out after %us", ctx->timeout);
             return 4;
@@ -283,9 +397,31 @@ static int check_disk(struct ctx *ctx)
             keel_err("cannot run pvs");
             return 4;
         }
-        if (vg > 0) {
+        if (vg == 2) {
+            keel_err("a VG named system exists on another disk; "
+                     "detach it before installing to %s", ctx->disk);
+            return 3;
+        }
+        if (vg > 0 && !ctx->force) {
             keel_err("disk already has a VG: %s", ctx->disk);
             return 3;
+        }
+        if (vg > 0 && ctx->force) {
+            int active = vg_is_active(vg_name, ctx->timeout);
+
+            if (active == 124) {
+                keel_err("lvs timed out after %us", ctx->timeout);
+                return 4;
+            }
+            if (active < 0) {
+                keel_err("cannot run lvs");
+                return 4;
+            }
+            if (active > 0) {
+                keel_err("VG %s is active; deactivate it before --force",
+                         vg_name);
+                return 3;
+            }
         }
     }
     return 0;
@@ -343,7 +479,7 @@ static int step_partition(struct ctx *ctx)
 
 static int step_discover(struct ctx *ctx)
 {
-    char *argv[] = { "/sbin/keel-discover", NULL };
+    char *argv[] = { "/sbin/keel-discover", "--disk", (char *)ctx->disk, NULL };
     size_t i;
     time_t deadline;
     int last_rc = -1;
@@ -379,8 +515,15 @@ static int step_discover(struct ctx *ctx)
                 ready = 0;
             }
         }
-        if (ready)
+        if (ready) {
+            if (!keel_path_belongs_to("/dev/disk/by-partlabel/system",
+                                      ctx->disk)) {
+                keel_err("discovered system partition is not on %s",
+                         ctx->disk);
+                return 4;
+            }
             return 0;
+        }
         if (last_rc < 0)
             return 4;
         if (time(NULL) >= deadline)
@@ -394,6 +537,8 @@ static int step_discover(struct ctx *ctx)
 
 static int step_lvm(struct ctx *ctx)
 {
+    char *wipe_system[] = { "wipefs", "-a",
+                            "/dev/disk/by-partlabel/system", NULL };
     char *pvcreate[] = { "pvcreate", "--yes", "--force",
                          "/dev/disk/by-partlabel/system", NULL };
     char *vgcreate[] = { "vgcreate", "system",
@@ -407,7 +552,8 @@ static int step_lvm(struct ctx *ctx)
     char *nodes[] = { "vgmknodes", "system", NULL };
     char *paths[] = { "/dev/system/root_a", "/dev/system/root_b",
                       "/dev/system/etc" };
-    char *const *commands[] = { pvcreate, vgcreate, root_a, root_b, etc, nodes };
+    char *const *commands[] = { wipe_system, pvcreate, vgcreate, root_a,
+                                root_b, etc, nodes };
     size_t i;
     int rc;
 

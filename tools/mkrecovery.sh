@@ -32,6 +32,7 @@ mkfs_vfat=$(find_tool mkfs.vfat)
 mkfs_ext4=$(find_tool mkfs.ext4)
 mkfs_btrfs=$(find_tool mkfs.btrfs)
 btrfs=$(find_tool btrfs)
+e2fsck=$(find_tool e2fsck)
 sgdisk=$(find_tool sgdisk)
 sfdisk=$(find_tool sfdisk)
 wipefs=$(find_tool wipefs)
@@ -56,6 +57,7 @@ mkdir -p "${work_dir}/bin" "${work_dir}/sbin" "${work_dir}/lib"
 mkdir -p "${work_dir}/etc/lvm/backup" "${work_dir}/etc/lvm/archive"
 mkdir -p "${work_dir}/run/lvm" "${work_dir}/run/lock"
 mkdir -p "${work_dir}/proc" "${work_dir}/sys" "${work_dir}/dev" "${work_dir}/tmp"
+mkdir -p "${work_dir}/mnt"
 mkdir -p "${work_dir}/usr/lib"
 ln -s lib "${work_dir}/lib64"
 mkdir -p "${images_dir}"
@@ -74,7 +76,7 @@ python3 "${repo_dir}/tools/lib/collect-deps.py" \
 python3 "${repo_dir}/tools/lib/collect-deps.py" \
     "${target_dir}" "${work_dir}/sbin" "${work_dir}/lib" \
     "${lvm}" "${dmsetup}" "${mkfs_erofs}" "${mkfs_vfat}" \
-    "${mkfs_ext4}" "${mkfs_btrfs}" "${btrfs}" "${sgdisk}" \
+    "${mkfs_ext4}" "${mkfs_btrfs}" "${btrfs}" "${e2fsck}" "${sgdisk}" \
     "${sfdisk}" "${wipefs}" "${partx}" "${dump_erofs}" "${blkid}" \
     "${keel_install}"
 python3 "${repo_dir}/tools/lib/collect-deps.py" \
@@ -92,9 +94,11 @@ for applet in mount dmesg; do
     }
 done
 
-for applet in pvcreate vgcreate lvcreate vgchange vgmknodes lvs pvs vgs pvscan lvscan; do
+for applet in pvcreate vgcreate lvcreate vgchange vgmknodes vgcfgrestore \
+    vgcfgbackup lvs pvs vgs pvscan lvscan; do
     ln -sfn lvm "${work_dir}/sbin/${applet}"
 done
+ln -sfn e2fsck "${work_dir}/sbin/fsck.ext4"
 
 cat > "${work_dir}/etc/lvm/lvm.conf" <<'EOF'
 activation {
@@ -119,15 +123,22 @@ cpio_newc() {
     directory=$1
     output=$2
     tmp="${output}.tmp"
+    cpio_repro=
     rm -f "${tmp}"
+    find "${directory}" -exec \
+        touch -h -d "@${SOURCE_DATE_EPOCH:-0}" {} +
+    if LC_ALL=C cpio --help 2>&1 | grep -q -- '--reproducible'; then
+        cpio_repro=--reproducible
+    fi
     if cpio --help 2>&1 | grep -q -- '--owner'; then
-        (cd "${directory}" && find . -print0 | \
-            LC_ALL=C cpio --null -o -H newc --owner=0:0 > "${tmp}")
+        (cd "${directory}" && find . -print0 | LC_ALL=C sort -z | \
+            LC_ALL=C cpio --null -o -H newc --owner=0:0 ${cpio_repro} \
+            > "${tmp}")
     elif [ -x "${repo_dir}/out/host/bin/fakeroot" ]; then
         (cd "${directory}" && \
             "${repo_dir}/out/host/bin/fakeroot" -- sh -c \
-            'chown -R 0:0 . && find . -print0 | cpio --null -o -H newc' \
-            > "${tmp}")
+            "chown -R 0:0 . && find . -print0 | LC_ALL=C sort -z | \
+            cpio --null -o -H newc ${cpio_repro}" > "${tmp}")
     else
         echo "mkrecovery: cpio lacks --owner and fakeroot is unavailable" >&2
         exit 1
@@ -136,6 +147,9 @@ cpio_newc() {
 }
 
 rm -f "${erofs_image}"
-"${host_mkfs_erofs}" --all-root "${erofs_image}" "${work_dir}"
+source_date=${SOURCE_DATE_EPOCH:-0}
+"${host_mkfs_erofs}" -T "${source_date}" \
+    -U 00000000-0000-0000-0000-000000000000 \
+    --all-root "${erofs_image}" "${work_dir}"
 cpio_newc "${work_dir}" "${cpio_image}"
 printf 'mkrecovery: %s %s\n' "${erofs_image}" "${cpio_image}"

@@ -18,9 +18,19 @@ test_err=
 
 mkdir -p "$source_dir"
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
-for name in rootfs.erofs recovery.erofs keel-a.efi keel-b.efi; do
-    : > "$source_dir/$name"
+for name in rootfs.erofs recovery.erofs; do
+    dd if=/dev/zero of="$source_dir/$name" bs=1 count=1028 2>/dev/null
+    printf '\342\341\365\340' | \
+        dd of="$source_dir/$name" bs=1 seek=1024 conv=notrunc 2>/dev/null
 done
+printf 'MZ' > "$source_dir/keel-a.efi"
+printf 'MZ' > "$source_dir/keel-b.efi"
+{
+    printf '%064d  1028  rootfs.erofs\n' 0
+    printf '%064d  1028  recovery.erofs\n' 0
+    printf '%064d  2  keel-a.efi\n' 0
+    printf '%064d  2  keel-b.efi\n' 0
+} > "$source_dir/manifest.txt"
 truncate -s 64G "$disk_64"
 truncate -s 4G "$disk_4"
 
@@ -93,6 +103,18 @@ run_install --disk "$disk_64" --source "$source_dir" --dry-run
 assert_status 2 "$test_status" "missing source status"
 assert_contains "$test_err" "keel-b.efi" "missing source name"
 mv "$source_dir/keel-b.missing" "$source_dir/keel-b.efi"
+
+printf 'not-a-pe' > "$source_dir/keel-a.efi"
+run_install --disk "$disk_64" --source "$source_dir" --dry-run
+assert_status 2 "$test_status" "bad UKI status"
+assert_contains "$test_err" "not a usable image" "bad UKI message"
+printf 'MZ' > "$source_dir/keel-a.efi"
+
+truncate -s 1030 "$source_dir/rootfs.erofs"
+run_install --disk "$disk_64" --source "$source_dir" --dry-run
+assert_status 2 "$test_status" "manifest size status"
+assert_contains "$test_err" "manifest size mismatch" "manifest size message"
+truncate -s 1028 "$source_dir/rootfs.erofs"
 
 run_install --source "$source_dir" --dry-run
 assert_status 2 "$test_status" "missing disk status"

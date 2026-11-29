@@ -63,7 +63,7 @@ reboot                                  # 进新槽
 | `/sbin/keel-update` | C 二进制，随 recovery 树发布；system root 里没有 |
 | `keel.mode=update` | recovery 的 init 按此分派，直接执行 `keel-update stage /mnt/data/lib/keel/staging` |
 | `/dev/system/root_a` / `root_b` | 目标 LV 标准路径 |
-| `/boot/EFI/Linux/keel-<slot>+3.efi` | 候选 UKI |
+| `/boot/EFI/Linux/keel-<slot>+10.efi` | 候选 UKI |
 | `bootctl set-oneshot keel-<slot>` | 一次性启动 |
 | `boot-complete.target` | 成功判据 |
 | `/var/lib/keel/staging/` | 载荷落地位置（运行中视角） |
@@ -104,8 +104,8 @@ payload 目录：
 3. 检查目标 LV 存在、payload 大小 ≤ LV、ESP 剩余空间足够。
 4. 检查目标 LV 没有被挂载（`/proc/self/mountinfo`/`findmnt`）。
 5. 打开 `/dev/system/root_b`（`O_WRONLY|O_SYNC`），顺序写 `rootfs.erofs`，`fsync`。
-6. 写 ESP `EFI/Linux/keel-<slot>+3.efi`，`fsync`。
-7. `bootctl set-oneshot keel-<slot>`（entry ID 不带 `+3`）。
+6. 写 ESP `EFI/Linux/keel-<slot>+10.efi`，`fsync`。
+7. `bootctl set-oneshot keel-<slot>`（entry ID 不带 `+10`）。
 8. 返回 0；任一步失败返回非 0。
 
 顺序理由：**入口点最后写**。先写 root，后写 UKI；如果 UKI 写失败，旧 UKI 仍指向旧 root。
@@ -186,3 +186,4 @@ E3：真机更新 5 轮。
 | 2026-11-13 | 改为 root LV；路径 `/dev/system/*`；LVM 失败进 recovery |
 | 2026-11-20 | `keel-update` 移入 recovery；更新改两段式；当前槽从 `/var/lib/keel/boot-ok` 读 |
 | 2026-11-26 | V5：tries=10；mask 原生 bless；`keel-boot-ok` / `keel-boot-repair` |
+| 2026-11-29 | 审计：候选 UKI 统一为 `+10`，与 ADR-0015 和安装器一致 |
