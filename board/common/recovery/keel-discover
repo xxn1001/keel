@@ -2,11 +2,28 @@
 # Thin wrapper around the shared initrd discovery library.
 set -eu
 
+expect=
+if [ "${1:-}" = "--disk" ]; then
+    [ "$#" -ge 2 ] || {
+        echo "usage: keel-discover [--disk <dev>]" >&2
+        exit 2
+    }
+    expect=$2
+    shift 2
+fi
+if [ "$#" -ne 0 ]; then
+    echo "usage: keel-discover [--disk <dev>]" >&2
+    exit 2
+fi
+
+KEEL_EXPECT_DISK=$expect
+export KEEL_EXPECT_DISK
+
 # shellcheck source=/dev/null
 . /lib/discover.sh
 
 keel_discover || exit $?
 keel_install_links
 printf 'disk=%s system=%s recovery=%s data=%s esp=%s\n' \
-    "$KEEL_DISK" "$KEEL_DEV_SYSTEM" "$KEEL_DEV_RECOVERY" \
-    "$KEEL_DEV_DATA" "$KEEL_DEV_ESP"
+    "$KEEL_DISK" "$KEEL_DEV_SYSTEM" "$KEEL_DEV_RECOVERY" "$KEEL_DEV_DATA" \
+    "$KEEL_DEV_ESP"

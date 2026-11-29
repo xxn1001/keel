@@ -14,11 +14,31 @@ test_status=0
 test_out=
 discover_case() {
     _discover_case=$1
+    _discover_expect=${2:-}
+    KEEL_SYSFS="$fixtures/$_discover_case/sys"
+    KEEL_DEV="$fixtures/$_discover_case/dev"
+    if [ -n "$_discover_expect" ]; then
+        KEEL_EXPECT_DISK=$_discover_expect
+        export KEEL_EXPECT_DISK
+    else
+        unset KEEL_EXPECT_DISK 2>/dev/null || true
+    fi
+    test_status=0
+    test_out=
+    if keel_discover >"$test_tmp/output" 2>&1; then
+        test_status=0
+    else
+        test_status=$?
+    fi
+    test_out=$(cat "$test_tmp/output")
+}
+discover_recovery_case() {
+    _discover_case=$1
     KEEL_SYSFS="$fixtures/$_discover_case/sys"
     KEEL_DEV="$fixtures/$_discover_case/dev"
     test_status=0
     test_out=
-    if keel_discover >"$test_tmp/output" 2>&1; then
+    if keel_discover_recovery >"$test_tmp/output" 2>&1; then
         test_status=0
     else
         test_status=$?
@@ -74,7 +94,7 @@ assert_not_exists "$fixtures/missing-data/dev/disk/by-partlabel/data" \
     "missing data has no data link"
 saved_path=$PATH
 PATH="$fixtures/no-partname-blkid/bin:$PATH"
-discover_case no-partname-blkid
+discover_case no-partname-blkid vda
 PATH=$saved_path
 assert_status 0 "$test_status" "blkid fallback status"
 assert_contains "$test_out" \
@@ -83,4 +103,8 @@ assert_contains "$test_out" \
 install_links_case no-partname-blkid
 _linkdir="$fixtures/no-partname-blkid/dev/disk/by-partlabel"
 assert_link_target "$_linkdir/system" "../../vda3" "blkid system link"
+discover_recovery_case missing-data
+assert_status 0 "$test_status" "recovery-only status"
+assert_eq "vda2" "$KEEL_DEV_RECOVERY" "recovery-only device"
+assert_eq "vda" "$KEEL_DISK" "recovery-only disk"
 test_finish test-discover
