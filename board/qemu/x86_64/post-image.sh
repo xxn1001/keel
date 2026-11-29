@@ -14,7 +14,8 @@ images_dir="${repo_dir}/out/images"
 manifest="${images_dir}/manifest.txt"
 manifest_tmp="${manifest}.tmp"
 : > "$manifest_tmp"
-for name in bzImage initrd.cpio rootfs.erofs recovery.erofs recovery.cpio keel-a.efi keel-b.efi; do
+for name in bzImage initrd.cpio rootfs.erofs rootfs.cpio recovery.erofs \
+    recovery.cpio keel-a.efi keel-b.efi keel-install; do
     file="${images_dir}/${name}"
     test -f "$file" || {
         echo "post-image: missing ${file}" >&2

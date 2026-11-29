@@ -123,15 +123,22 @@ cpio_newc() {
     directory=$1
     output=$2
     tmp="${output}.tmp"
+    cpio_repro=
     rm -f "${tmp}"
+    find "${directory}" -exec \
+        touch -h -d "@${SOURCE_DATE_EPOCH:-0}" {} +
+    if LC_ALL=C cpio --help 2>&1 | grep -q -- '--reproducible'; then
+        cpio_repro=--reproducible
+    fi
     if cpio --help 2>&1 | grep -q -- '--owner'; then
-        (cd "${directory}" && find . -print0 | \
-            LC_ALL=C cpio --null -o -H newc --owner=0:0 > "${tmp}")
+        (cd "${directory}" && find . -print0 | LC_ALL=C sort -z | \
+            LC_ALL=C cpio --null -o -H newc --owner=0:0 ${cpio_repro} \
+            > "${tmp}")
     elif [ -x "${repo_dir}/out/host/bin/fakeroot" ]; then
         (cd "${directory}" && \
             "${repo_dir}/out/host/bin/fakeroot" -- sh -c \
-            'chown -R 0:0 . && find . -print0 | cpio --null -o -H newc' \
-            > "${tmp}")
+            "chown -R 0:0 . && find . -print0 | LC_ALL=C sort -z | \
+            cpio --null -o -H newc ${cpio_repro}" > "${tmp}")
     else
         echo "mkrecovery: cpio lacks --owner and fakeroot is unavailable" >&2
         exit 1
@@ -140,6 +147,9 @@ cpio_newc() {
 }
 
 rm -f "${erofs_image}"
-"${host_mkfs_erofs}" --all-root "${erofs_image}" "${work_dir}"
+source_date=${SOURCE_DATE_EPOCH:-0}
+"${host_mkfs_erofs}" -T "${source_date}" \
+    -U 00000000-0000-0000-0000-000000000000 \
+    --all-root "${erofs_image}" "${work_dir}"
 cpio_newc "${work_dir}" "${cpio_image}"
 printf 'mkrecovery: %s %s\n' "${erofs_image}" "${cpio_image}"

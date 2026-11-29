@@ -59,6 +59,22 @@ keel_validate_jobs() {
     fi
 }
 
+keel_config_is_stale() {
+    _keel_config=$1
+    _keel_repo=$2
+    _keel_defconfig=$3
+
+    [ -f "$_keel_config" ] || return 0
+    _keel_configured=$(sed -n \
+        's/^BR2_EXTERNAL_KEEL_PATH="\(.*\)"$/\1/p' "$_keel_config" | \
+        head -n 1)
+    if [ -n "$_keel_configured" ] && [ "$_keel_configured" != "$_keel_repo" ]; then
+        return 0
+    fi
+    [ "$_keel_defconfig" -nt "$_keel_config" ] && return 0
+    return 1
+}
+
 keel_usage() {
     cat <<'EOF'
 usage: tools/build.sh [--jobs N] [--reconfigure] [--dry-run]
@@ -145,7 +161,9 @@ keel_build_main() {
 
     cd "$repo_dir"
 
-    if [ ! -f "$out_dir/.config" ] || [ "$reconfigure" -eq 1 ]; then
+    if [ "$reconfigure" -eq 1 ] || \
+        keel_config_is_stale "$out_dir/.config" "$repo_dir" \
+        "$repo_dir/configs/$defconfig"; then
         defconfig_cmd="make -C vendor/buildroot BR2_EXTERNAL=$repo_dir O=$out_dir $defconfig"
         if [ "$dry_run" -eq 1 ]; then
             printf '%s\n' "$defconfig_cmd"

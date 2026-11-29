@@ -100,17 +100,29 @@ uki_main() {
     test -f "$kernel" || uki_die "missing kernel: $kernel"
     test -f "$initrd" || uki_die "missing initrd: $initrd"
 
+    kernel_release=
+    for _uki_modules in "$repo_dir"/out/target/lib/modules/*; do
+        [ -d "$_uki_modules" ] || continue
+        kernel_release=${_uki_modules##*/}
+        break
+    done
+    export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-0}
+
     ukify=$(uki_find_ukify)
     PATH=$(uki_host_path "$repo_dir")
     mkdir -p "$(dirname -- "$output")"
 
-    if ! "$ukify" build \
+    set -- build \
         --linux "$kernel" \
         --initrd "$initrd" \
         --cmdline "$(uki_cmdline "$root")" \
         --os-release "@${osrel}" \
         --stub "$stub" \
-        --output "$output"; then
+        --output "$output"
+    if [ -n "$kernel_release" ]; then
+        set -- "$@" --uname "$kernel_release"
+    fi
+    if ! "$ukify" "$@"; then
         uki_die "ukify build failed; check its Python dependencies (python-pefile on Arch, python3-pefile on Debian/Ubuntu)"
     fi
 
