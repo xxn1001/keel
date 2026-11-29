@@ -1,0 +1,33 @@
+#!/bin/sh
+# Test the target-tree preparation done by post-build.sh.
+set -eu
+
+test_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo_dir=$(CDPATH='' cd -- "$test_dir/../.." && pwd)
+# shellcheck source=/dev/null
+. "$test_dir/../initrd/lib.sh"
+
+test_tmp="${TMPDIR:-/tmp}/keel-test-post-build.$$"
+target="$test_tmp/target"
+trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
+
+mkdir -p "$target/etc" "$target/usr/lib" "$target/root"
+printf 'root:x:0:0:root:/root:/bin/sh\n' > "$target/etc/passwd"
+printf 'NAME=Buildroot\n' > "$target/usr/lib/os-release"
+printf 'machine\n' > "$target/etc/machine-id"
+printf 'old\n' > "$target/etc/fstab"
+printf 'whoami\n' > "$target/root/.ash_history"
+
+sh "$repo_dir/board/qemu/x86_64/post-build.sh" "$target"
+
+assert_contains "$(cat "$target/etc/passwd")" \
+    'root:x:0:0:root:/home/root:/bin/sh' "root home"
+assert_contains "$(cat "$target/usr/etc/passwd")" \
+    'root:x:0:0:root:/home/root:/bin/sh' "baseline root home"
+assert_not_exists "$target/root/.ash_history" "build history removed"
+assert_eq "700" "$(stat -c %a "$target/root")" "root home mode"
+assert_eq "" "$(cat "$target/etc/machine-id")" "machine-id empty"
+[ -L "$target/etc/os-release" ] || test_fail "os-release is not a symlink"
+assert_contains "$(cat "$target/usr/etc/fstab")" "keel2" "fstab baseline"
+
+test_finish test-post-build
