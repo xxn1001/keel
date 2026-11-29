@@ -45,6 +45,7 @@
   - 用实际 `fs.c` 在本机跑：`/dev/nvme0n1 -> mounted=1`，它的 by-id 别名 `-> mounted=0`；挂载在 `/` 的 btrfs 分区 `/dev/nvme0n1p2`（mountinfo `0:36`）`-> mounted=0`；同一分区 `keel_path_is_partition -> 1`，整盘 `-> 0`。
   - `/sys/dev/block/0:36` 不存在，所以按设备号匹配 btrfs 必然失败。
   - skeptic 确认：`wipefs`/`sfdisk` 的 `O_EXCL` 会在已挂载/被 dm 占用的设备上先失败，因此"已挂载"多数是晚失败/误导错误，而不是静默毁数据；但 by-id + **inactive VG 的整盘 PV** 会让 `wipefs` 成功并毁掉旧 PV；分区输入会在 `partx` 报错前先毁掉分区数据。severity 维持 major。
+  - L7-01 还指出：磁盘上挂载的 LVM LV 在 sysfs 里是 `dm-N`，不在这块盘的 sysfs 节点下；本次修了 VG/active 检查和 by-id，但 LUKS/MD/dm 这类栈式设备的挂载仍主要靠 `wipefs` 的 `O_EXCL` 兜底。
 - confidence: verified（host 实验 + skeptic）。
 - 修复: `same_device()` 先 realpath；mountinfo 额外解析 superblock source；新增整盘检查并拒绝分区设备；`check_disk` 在 wipe 前调用。修复后同一组 host 检查全部返回 mounted=1，分区检查正确。
 - commit: `c56d31c`
