@@ -56,25 +56,39 @@ keel_rescue() {
             keel_install_links
         fi
     fi
-    if mount -t erofs -o ro /dev/disk/by-partlabel/recovery /recovery; then
+    if [ ! -e /dev/disk/by-partlabel/recovery ]; then
+        if keel_discover_recovery; then
+            keel_install_links
+        fi
+    fi
+    _keel_mount_rc=0
+    timeout 10 mount -t erofs -o ro \
+        /dev/disk/by-partlabel/recovery /recovery || _keel_mount_rc=$?
+    if [ "$_keel_mount_rc" -eq 0 ]; then
         echo "keel: rescue: switching to recovery"
         exec switch_root /recovery /sbin/init
+        echo "keel: error: switch_root failed"
+        keel_drop_shell "$_keel_rescue_code"
     fi
-    echo "keel: error: recovery mount failed; dropping to shell"
+    if [ "$_keel_mount_rc" -eq 124 ]; then
+        echo "keel: error: recovery mount timed out after 10s"
+    else
+        echo "keel: error: recovery mount failed; dropping to shell"
+    fi
     keel_drop_shell "$_keel_rescue_code"
 }
 _keel_cmdline=$(cat /proc/cmdline)
 if ! keel_parse_cmdline "$_keel_cmdline"; then
     keel_rescue "invalid root= on kernel cmdline" 2
 fi
+if [ "$KEEL_RECOVERY" -eq 1 ]; then
+    keel_rescue "keel.recovery=1"
+fi
 if ! keel_wait_discover; then
     echo "keel: error: partition discovery failed; dropping to shell"
     keel_drop_shell 3
 fi
 keel_install_links
-if [ "$KEEL_RECOVERY" -eq 1 ]; then
-    keel_rescue "keel.recovery=1"
-fi
 keel_step vglv "$KEEL_T_LVM" /sbin/lvm vgchange --noudevsync -ay system \
     || keel_rescue "vgchange failed or timed out"
 timeout "$KEEL_T_LVM" /sbin/lvm vgmknodes || echo "keel: warn: vgmknodes failed"

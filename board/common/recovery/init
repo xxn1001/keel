@@ -17,10 +17,19 @@ fi
 mount -t tmpfs -o mode=0755 tmpfs /run 2>/dev/null || true
 mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null || true
 
+# /mnt is a tmpfs so the rescue shell and install mode can create mount
+# points even though the recovery root itself is a read-only erofs.
+mkdir -p /mnt 2>/dev/null || true
+mount -t tmpfs -o mode=0755 tmpfs /mnt 2>/dev/null || true
+for _keel_dir in root etc var home data esp usb; do
+    mkdir -p "/mnt/$_keel_dir" 2>/dev/null || true
+done
+
 mode=rescue
 install_disk=
 install_source=
-read -r cmdline < /proc/cmdline
+cmdline=
+read -r cmdline < /proc/cmdline || true
 set -f
 # Word splitting is intended; cmdline is a space-separated string.
 # shellcheck disable=SC2086
@@ -48,7 +57,7 @@ case "$mode" in
             exec /bin/sh
         fi
         if [ ! -f "$install_source/rootfs.erofs" ]; then
-            mkdir -p "$install_source"
+            mkdir -p "$install_source" 2>/dev/null || true
             payload=$(/sbin/blkid -c /dev/null -L KEELPAYLOAD 2>/dev/null || true)
             if [ -z "$payload" ] || ! mount "$payload" "$install_source"; then
                 echo "keel: error: no payload at $install_source (LABEL=KEELPAYLOAD)" >&2
