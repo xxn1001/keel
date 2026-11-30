@@ -1,6 +1,6 @@
 # 版本规划与 gate
 
-> 状态：draft | 更新：2026-11-13
+> 状态：draft | 更新：2026-11-30
 > 版本号是计划，不是承诺。每个版本只加一层；不通过 gate 不进入下一个。
 
 ## 1. 原则
@@ -17,8 +17,8 @@
 | 版本 | 主题 | 内容 | Gate |
 |---|---|---|---|
 | v0.1 | walking skeleton | F-001, F-002, F-004, F-015, F-005(P0), F-011(最小), F-012(基础) | **已发布**（tag `v0.1`）；验收见 [releases/v0.1/](releases/v0.1/design.md) |
-| v0.2 | 自举 | F-003(更新器)、F-011(手动安装)；工作项 M1–M7 见 [releases/v0.2/](releases/v0.2/design.md) | 装 → 升 → 退全在同一台机器完成；`/etc` 用户改动保留且新默认值生效；真机 U 盘一次 |
-| v0.3 | 安装与回滚 | F-003(自动), F-011(完整), F-012(完整), F-006；打包项：zram | 空盘安装；破坏 B 槽自动回 A；recovery 演练通过 |
+| v0.2 | 自举 | F-003(更新器)、F-011(手动安装)、F-012(recovery UKI)；工作项 M1–M7 见 [releases/v0.2/](releases/v0.2/design.md) | 装 → 升 → 退全在同一台机器完成；`/etc` 用户改动保留且新默认值生效；真机 U 盘一次 |
+| v0.3 | 安装与回滚 | F-003(失败路径加固), F-011(完整), F-012(完整), F-006；打包项：zram | 空盘安装；三类失败演练；recovery 演练通过；有线网络/SSH |
 | v0.4 | 用户态 | F-013, F-014；打包项：podman | podman hello-world；状态可读；备份可恢复 |
 | v1.0 | 稳定 | 收口、长跑、文档 | 真服务器连续运行一周；断电/重启 10 次 |
 | future | 扩展 | F-010 Secure Boot/verity；配置项：VFIO、data fs zfs | 单独设计，不阻塞 v1 |
@@ -56,47 +56,37 @@ Gate：
 - `systemctl --failed` 为空。
 - 连续 5 次重启，无 emergency。
 - 改 `/etc/hostname` 后重启仍在。
-- 破坏 VG 元数据，能自动进 recovery 并 `vgcfgrestore`。
+- 关键挂载失败能自动进 recovery（`keel.fail=vglv/root/etc/data`，A-017）。
 - data 挂不上时能进 recovery。
 
 不包含：UKI A/B 完整回滚、自动更新、安装器的交互界面、podman、zram。
 
-## 4. v0.2 引导链
+## 4. v0.2 自举
 
-**目标**：把 kernel/initrd/cmdline 打包成 UKI，放 ESP，用 systemd-boot 启动 A/B；手动切槽。
+**目标**：同一台机器完成装、升、退。
 
-包含：
-
-- F-005 P1（systemd initrd units）。
-- F-003 手动 A/B（`stage`/`switch`，先不自动回滚）；`keel-update` 住在 recovery。
-- F-012 USB rescue + recovery UKI（基础）。
-
-Gate：
-
-- `bootctl list` 看到 `keel-a.efi`、`keel-b.efi`、`keel-recovery.efi`。
-- 手动 `bootctl set-default keel-b.efi` 后重启进入 B 槽；`findmnt /` 是 erofs ro。
-- 从 recovery 跑 `keel-update stage` 能写非活动 LV；ESP 里有 `keel-b+3.efi`。
-- 连续 10 次重启，无 emergency。
-- `keel.recovery=1` 能进 recovery。
-- 破坏 B 槽 root，能切回 A。
-
-不包含：自动回滚、安装器完整版、podman、zram。
+范围、工作项 M1-M7、gate 只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) 维护。
+更新入口用 ESP recovery UKI + `bootctl set-oneshot`，见
+[ADR-0016](decisions/ADR-0016-maintenance-in-recovery.md) §3.1；P1 initrd 不在这一版
+（[Q-0011](questions/Q-0011-initrd-p1.md)）。
 
 ## 5. v0.3 安装与回滚
 
-**目标**：空盘安装；更新失败自动回旧槽；救援演练通过。
+**目标**：空盘安装；失败路径加固；救援演练通过；有线网络与 SSH 可用。
 
 包含：
 
-- F-003 自动回滚（boot counting + `systemd-bless-boot` + `panic=-1` + watchdog + emergency timer）。
+- F-003 失败路径加固（`panic=-1` + watchdog + emergency timer）；更新与回滚路径在 v0.2 已交付。
 - 打包项：zram（原 F-007，见墓碑表）。
 - F-011 安装器完整版（交互确认、进度输出、U 盘自动找载荷）。
 - F-012 完整救援（recovery + USB + LVM/data 备份）。
+- F-006 剩余部分（有线网络、`sshd`、`admin`）。
 
 Gate：
 
-- 空盘安装 → 首启 → 更新 → 破坏 B 槽 → 重启自动回 A。
+- 空盘安装 → 首启 → 更新 → 回滚（v0.2 路径回归）。
 - 三类失败演练：panic、PID1 冻住、停在 emergency。
+- 有线网络可用；`ssh admin@host` 成功。
 - 救援演练：删 `/etc`、写坏 UKI、破坏 VG 元数据、清空 ESP、data 挂不上，都能恢复。
 - 连续 10 次重启；`/etc` 不丢。
 - `/var` 写满，`/etc` 仍可写。

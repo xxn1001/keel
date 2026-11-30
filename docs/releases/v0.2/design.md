@@ -1,6 +1,6 @@
 # v0.2 自举
 
-> 状态：draft | 更新：2026-12-01
+> 状态：draft | 更新：2026-11-30
 > 目标一句话：**同一台机器能把自己装起来、再升上去、升坏了退回来。**
 > 达到这个之后才安排真机实战。
 
@@ -57,7 +57,7 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 | M3 | 声明式尺寸 | `board/common/install-defaults.mk` + `build.local` 覆盖 + CLI 参数 + 容量校验 | M1 |
 | M4 | 手动安装 | `keel-install --list`；文档写"进 recovery shell 怎么判断装哪块盘" | M3 |
 | M5a | 更新器：写非活动 LV | `keel-update write`：校验载荷、写 root LV、写 UKI | M1 |
-| M5b | 更新器：切槽与 bless | oneshot 切换、成功判定、失败计数 | M5a |
+| M5b | 更新器：切槽与 bless | oneshot 切换、成功判定、失败计数；ESP recovery UKI 入口（[ADR-0016](../../decisions/ADR-0016-maintenance-in-recovery.md) §3.1） | M5a |
 | M5c | 更新器：`/etc` 三方合并 | 按 ADR-0017 的规则表；冲突落 `/var/lib/keel/etc-conflicts/` | M5b |
 | M6 | `tools/` 充实 | `tools/lib/{log,wait,qemu}.sh`、`tools/qemu/{run-qemu.py,mk-esp.sh,mk-payload.sh,mk-disk.sh}` | — |
 | M7 | 审计 + 验收 | `docs/audit/` + `docs/evidence/` 各一份 | 全部 |

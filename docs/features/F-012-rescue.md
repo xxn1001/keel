@@ -2,9 +2,9 @@
 id: F-012
 title: Rescue and recovery
 status: accepted
-target: v0.1/v0.3
+target: v0.1/v0.2/v0.3
 owner: TBD
-updated: 2026-11-26
+updated: 2026-11-30
 depends: [F-002, F-004, F-015]
 ---
 
@@ -176,3 +176,4 @@ E3：真机至少做一次“清空 ESP + 恢复”和“破坏 VG 元数据 + r
 | 2026-11-14 | 术语统一：`rescue UKI` 改为 `recovery UKI` |
 | 2026-11-20 | recovery 兼作安装介质与更新执行环境（`keel.mode=`） |
 | 2026-11-29 | 审计：`/mnt` 为 tmpfs；恢复树补 `vgcfgrestore` 和 `e2fsck` |
+| 2026-11-30 | target 补 v0.2：recovery UKI 作为更新入口（ADR-0016 §3.1） |
