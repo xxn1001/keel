@@ -34,7 +34,7 @@ WiFi、GPU、桌面、suspend 会把内核、固件、用户态复杂度拉高�
 
 - 不能直接当日常笔记本。
 - 需要串口或 BMC 才能本地管理；没有显示器也能跑。
-- 未来加桌面要重新评估 F-009/F-010 和内核配置。
+- 未来加桌面要重新评估 VFIO（原 F-009）与 Secure Boot/verity（F-010）和内核配置。
 
 ## Alternatives rejected
 
@@ -45,5 +45,5 @@ WiFi、GPU、桌面、suspend 会把内核、固件、用户态复杂度拉高�
 ## References
 
 - [F-006](../features/F-006-headless-server.md)
-- [F-009](../features/F-009-vfio.md)（future）
+- [Q-0007](../questions/Q-0007-vfio-scope.md)（原 F-009，已降级为 future 配置项）
 - [outline.md](../outline.md)

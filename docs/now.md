@@ -25,7 +25,7 @@
 - **更新的传输通道**：v0.2 先用 U 盘（`LABEL=KEELPAYLOAD`），`sshd` 放 v0.3。
 - **recovery 与 root 的版本漂移**：root 记录"需要的最低 recovery 版本"，
   不满足时 `keel-update` 拒绝升级并提示插 U 盘。
-- **Q-0001**（podman 模式）、**Q-0007**（VFIO 范围）：定了之后 F-008/F-009 才能降级。
+- **Q-0001**（podman 模式）、**Q-0007**（VFIO 范围）：决定 v0.4 / future 的打包方式。
 
 ## 已知缺口（不影响 v0.1 使用）
 

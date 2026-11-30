@@ -14,14 +14,18 @@
 
 ## 2. 版本总表
 
-| 版本 | 主题 | 特征 | Gate |
+| 版本 | 主题 | 内容 | Gate |
 |---|---|---|---|
-| v0.1 | walking skeleton | F-001, F-002, F-004, F-015, F-005(P0), F-006, F-011(最小), F-012(基础) | QEMU 登录；root/etc/data 挂载正确；LVM 失败进 recovery；5 次重启。执行契约见 [design-v01-skeleton.md](releases/v0.1/design.md) |
-| v0.2 | 引导链 | F-003(手动 A/B), F-012(USB/recovery UKI) | UKI + systemd-boot；手动切槽；10 次重启 |
-| v0.3 | 安装与回滚 | F-003(自动), F-007, F-011(完整), F-012(完整) | 空盘安装；破坏 B 槽自动回 A；recovery 演练通过 |
-| v0.4 | 用户态 | F-008, F-013, F-014 | podman hello-world；状态可读；备份可恢复 |
+| v0.1 | walking skeleton | F-001, F-002, F-004, F-015, F-005(P0), F-011(最小), F-012(基础) | **已发布**（tag `v0.1`）；验收见 [releases/v0.1/](releases/v0.1/design.md) |
+| v0.2 | 自举 | F-003(更新器)、F-011(手动安装)；打包项：— | 同一台机器完成安装与升级；坏槽能自动回旧槽 |
+| v0.3 | 安装与回滚 | F-003(自动), F-011(完整), F-012(完整), F-006；打包项：zram | 空盘安装；破坏 B 槽自动回 A；recovery 演练通过 |
+| v0.4 | 用户态 | F-013, F-014；打包项：podman | podman hello-world；状态可读；备份可恢复 |
 | v1.0 | 稳定 | 收口、长跑、文档 | 真服务器连续运行一周；断电/重启 10 次 |
-| future | 扩展 | F-009 VFIO, F-010 Secure Boot/verity, data fs zfs | 单独设计，不阻塞 v1 |
+| future | 扩展 | F-010 Secure Boot/verity；配置项：VFIO、data fs zfs | 单独设计，不阻塞 v1 |
+
+"打包项"是装个包、写两行配置就算完成的东西（zram、podman、VFIO），
+它们不在 [`features/`](features) 里，验收写进对应版本的 release 页。
+编号去向见 [`features/README.md`](features/README.md) 的墓碑表。
 
 ## 3. v0.1 walking skeleton
 
@@ -39,7 +43,8 @@
 - F-004 system VG（root_a/root_b/etc）。
 - F-015 data 分区（var/home）。
 - F-005 P0（脚本 initrd）。
-- F-006 headless（串口 + 有线 + SSH）。
+- F-006 headless 的**串口部分**（getty）。有线网络、`sshd`、`admin` 用户没做，
+  顺延到 v0.3（v0.1 验收里不包含 A-008）。
 - F-012 基础 recovery（分区 + initrd fallback；UKI 在 v0.2）。
 - F-011 最小安装器（非交互，从 recovery 启动，用于造盘和验收）。
 
@@ -84,7 +89,7 @@ Gate：
 包含：
 
 - F-003 自动回滚（boot counting + `systemd-bless-boot` + `panic=-1` + watchdog + emergency timer）。
-- F-007 zram。
+- 打包项：zram（原 F-007，见墓碑表）。
 - F-011 安装器完整版（交互确认、进度输出、U 盘自动找载荷）。
 - F-012 完整救援（recovery + USB + LVM/data 备份）。
 
@@ -104,7 +109,7 @@ Gate：
 
 包含：
 
-- F-008 podman（rootful + host network 起步）。
+- 打包项：podman（原 F-008；模式见 [Q-0001](questions/Q-0001-podman-mode.md)）。
 - F-013 状态工具（当前槽、版本、挂载、ESP/system VG/data 空间、上次更新）。
 - F-014 备份（`/etc`、ESP、LVM 元数据、data）。
 
@@ -129,7 +134,8 @@ Gate：
 
 ## 8. future
 
-- F-009 VFIO：设备直通；需要 IOMMU、`vfio-pci`、QEMU/libvirt；不阻塞 v1。
+- 配置项：VFIO 设备直通（原 F-009）：需要 IOMMU、`vfio-pci`、QEMU/libvirt；不阻塞 v1。
+  范围与兼容性见 [Q-0007](questions/Q-0007-vfio-scope.md)。
 - F-010 Secure Boot + dm-verity：会推翻 v1 的“不签名”决策；需要新 ADR。
 - data fs zfs：见 Q-0008；不在 v1。
 

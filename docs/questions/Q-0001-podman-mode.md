@@ -1,7 +1,7 @@
 ---
 id: Q-0001
 question: podman rootful or rootless in v0.4, and which network mode?
-blocking: F-008 / v0.4
+blocking: v0.4 打包项（原 F-008）
 owner: TBD
 updated: 2026-11-10
 ---
@@ -42,4 +42,4 @@ rootless/bridge 作为后续 feature，不在 v0.4 gate 里。
 
 ## Decision gate
 
-v0.4 开始前定；如果选 A，F-008 的验收只要求 rootful + host network。
+v0.4 开始前定；如果选 A，这条打包项的验收只要求 rootful + host network。

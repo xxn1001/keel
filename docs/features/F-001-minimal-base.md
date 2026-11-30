@@ -27,7 +27,7 @@ depends: []
 
 不包含：
 
-- A/B（F-002）、system VG / data（F-004/F-015）、更新（F-003）、podman（F-008）。
+- A/B（F-002）、system VG / data（F-004/F-015）、更新（F-003）、podman（v0.4 打包项）。
 - 桌面、WiFi、GPU、Secure Boot。
 
 ## 3. User-visible behavior

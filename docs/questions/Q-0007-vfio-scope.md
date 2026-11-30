@@ -1,7 +1,7 @@
 ---
 id: Q-0007
 question: What is the VFIO scope, target version, and supported devices?
-blocking: F-009
+blocking: future 配置项（原 F-009）
 owner: TBD
 updated: 2026-11-10
 ---

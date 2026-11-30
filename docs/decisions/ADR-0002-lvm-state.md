@@ -51,7 +51,7 @@ deciders: [maintainer]
 
 - [layout.md](../design/layout.md)
 - [F-004](../features/F-004-lvm-state.md)
-- [F-007](../features/F-007-zram.md)
+- [Q-0005](../questions/Q-0005-zram-generator.md)（原 F-007，已降级为 v0.3 打包项）
 
 ## Note (2026-11-23)：基线位置改了
 
