@@ -1,10 +1,10 @@
 # initrd
 
-> 状态：accepted | 更新：2026-11-26
+> 状态：accepted | 更新：2026-11-30
 > 目标：在 `switch_root` 之前挂好 root、`/etc`、`/var`、`/home`、`/boot`。
 > 任何关键挂载失败：进 physical recovery，不继续半启动。
 > 超时预算与故障注入见 [ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)；
-> v0.1 的执行顺序见 [design-v01-skeleton.md](../releases/v0.1/design.md)。
+> v0.1 的执行顺序见 [releases/v0.1/design.md](../releases/v0.1/design.md)。
 
 ## 1. 目标
 
@@ -200,7 +200,7 @@ ESP 挂不上时 initrd 仍然继续启动，因为 ESP 故障不应该把一个
 | `keel.timeout=root:abc` | 打印警告，忽略该条，用默认值 |
 | `keel.timeout=foo:30` | 打印警告，忽略未知 name |
 | `keel.timeout=root:0` / `:99999` | 收敛到 `[1, 600]`，打印实际生效值 |
-| `keel.recovery=1` | 只认精确的 `1`；`=true`/`=yes` 一律忽略并警告 |
+| `keel.recovery=0` / `=1` | 只认这两个值；`=true`/`=yes` 一律忽略并警告 |
 | `keel.mode=<install\|rescue\|update>` | initrd **不消费**，原样透传给 recovery；不要当成未知参数警告 |
 | `keel.install.disk=<dev>` / `keel.install.source=<dir>` | 只由 recovery 的 `install` 模式消费；initrd 不消费、不警告 |
 | `root=` 不在白名单 | 打印并进 recovery（这是唯一允许改变启动路径的非法输入） |
@@ -273,11 +273,11 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 
 ### 7.2 工具
 
-- `busybox` 或 systemd + udev。
-- busybox 必须带 `timeout` applet（超时是契约，不是可选优化）。
-- `lvm2`、`e2fsprogs`、`btrfs-progs`、`erofs-utils`。
-- `mount`、`blkid`、`dmesg`。
+- `busybox`（含 `timeout`、`mount`、`dmesg` applet；超时是契约，不是可选优化）。
+- `lvm2`：`lvm`、`dmsetup`，以及 `vgchange`/`vgmknodes` 等 applet 符号链接。
 - `/etc/lvm/lvm.conf`（最小配置）。
+- P0 不需要 `mkfs.*`、`fsck`、`blkid`；这些只在 recovery 树里。设备发现走
+  `PARTNAME` 主路径（§3.1）。
 
 ### 7.3 组装
 
@@ -298,9 +298,11 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 | `bzImage` | 内核，UKI 的 `.linux` |
 | `initrd.cpio` | P0 initrd，UKI 的 `.initrd` |
 | `rootfs.erofs` | system root 镜像 |
+| `rootfs.cpio` | Buildroot rootfs cpio，manifest 覆盖 |
 | `recovery.erofs` | recovery 分区 |
 | `recovery.cpio` | 安装/维护时 RAM 启动 |
 | `keel-a.efi`、`keel-b.efi` | A/B UKI |
+| `keel-install` | C 安装器；只进 recovery 树 |
 | `manifest.txt` | sha256、字节数、文件名 |
 
 `tools/mkuki.sh` 调用宿主 `ukify build`，`--stub` 显式指向目标树里的

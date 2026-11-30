@@ -1,6 +1,6 @@
 # 测试策略
 
-> 状态：accepted | 更新：2026-11-14
+> 状态：accepted | 更新：2026-11-30
 > 本文定义 unit / build / integration / real-hardware 的分层、标准、何时跑。
 > CI 具体 job 见 [`ci.md`](ci.md)；验证环境见 [`verification.md`](verification.md)。
 
@@ -90,8 +90,8 @@ make build
 
 检查：
 
-- `out/images/` 有 `bzImage`、`rootfs.erofs`、`recovery.erofs`、`recovery.cpio`、
-  `initrd.cpio`、`keel-a.efi`、`keel-b.efi`、`manifest.txt`。
+- `out/images/` 的产物清单见 [`design/initrd.md`](design/initrd.md) §7.4；`manifest.txt`
+  必须覆盖清单里的全部文件。
 - `out/build/` 没有编译警告（`-Werror`）。
 - `make savedefconfig` 后 `configs/*_defconfig` 无 drift。
 - `utils/check-package -b package/...` 通过。
