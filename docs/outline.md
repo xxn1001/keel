@@ -1,6 +1,6 @@
 # keel2 Outline
 
-> 状态：draft v0.2 | 维护者：待定 | 更新：2026-11-13
+> 状态：draft v0.2 | 维护者：待定 | 更新：2026-11-30
 > 这是地图，不是设计文档。细节在链接里。
 
 ## 1. 这是什么
@@ -11,7 +11,7 @@ keel2 是一个**自己构建的最小 Linux 系统**，目标形态是 **headle
 - 可写状态：`/etc` 是 system VG 的独立 ext4 LV；`/var`/`/home` 在独立 data 分区（btrfs）。
 - 物理 **recovery** 分区，LVM/root/etc/data 失败时自动进救援；**安装器与更新器也住在这里**，
   系统 root 里没有维护工具（通用 `mkfs.*` 仍保留，见 ADR-0018）。
-- **systemd** 是唯一 init；initrd 最终也用 systemd。
+- **systemd** 是唯一 init；initrd 现在是 P0 脚本，P1 是否做见 Q-0011。
 - **Buildroot LTS** 构建；没有 mkosi、nix、发行版包管理器。
 - 更新器是**编译型** `keel-update`，在 recovery 里运行，不是 shell 状态机。
 - 用户态软件后续用 podman；VFIO 是未来特征。
@@ -59,7 +59,7 @@ UEFI
        kernel + initrd + cmdline + microcode
   -> initrd: vgchange -> root -> /etc -> /var -> /home -> /boot
   -> switch_root
-  -> systemd: multi-user.target + sshd + serial getty
+  -> systemd: multi-user.target + sshd (v0.3) + serial getty
 ```
 
 精确大小、GPT 类型、挂载选项见 [`layout.md`](design/layout.md)。
@@ -72,7 +72,7 @@ initrd 的挂载顺序和 units 见 [`initrd.md`](design/initrd.md)。
 | 阶段 | 形态 | 目标 |
 |---|---|---|
 | P0 | 一个最小脚本 | 先把 LVM/root/etc/data 的挂载顺序跑通 |
-| P1 | systemd units | 同样的顺序翻译成 units；systemd 是最终形态 |
+| P1 | systemd units | 同样的顺序翻译成 units；是否做见 Q-0011，不是承诺 |
 
 固定顺序：
 
