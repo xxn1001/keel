@@ -4,7 +4,7 @@ title: Data partition for /var and /home
 status: accepted
 target: v0.1
 owner: TBD
-updated: 2026-11-13
+updated: 2026-11-30
 depends: [F-001]
 ---
 
@@ -61,8 +61,9 @@ data (btrfs)
 ```
 
 - `mkfs.btrfs -L data /dev/disk/by-partlabel/data`。
-- `btrfs subvolume create /mnt/var`、`/mnt/home`。
-- 顶层不直接挂载；initrd 用 `subvol=` 分别挂。
+- 安装时临时把顶层挂到 `/mnt/data`，创建 `var`、`home` 子卷
+  （`/mnt/data/var`、`/mnt/data/home`），再卸载。
+- 运行时顶层不挂载；initrd 用 `subvol=` 分别挂。
 
 ### 5.2 挂载选项
 
@@ -117,3 +118,4 @@ E3：真机 NVMe/SSD。
 | 日期 | 变更 |
 |---|---|
 | 2026-11-13 | 新增：data 分区承载 var/home；btrfs 基线 |
+| 2026-11-30 | 子卷创建路径对齐安装器：先临时挂顶层到 `/mnt/data` |
