@@ -90,8 +90,9 @@ out/
 
 - **`--source` 只指向 `out/releases/<id>/`**。安装器不需要知道产物来自哪一层。
 - `releases/<id>/` 内部用**硬链接**，不重复占空间；拷到 U 盘用 `cp -L` 变实文件。
-- `manifest.txt` 增加 `build-id`（内容哈希）、`version`（os-release 的 `VERSION`）、
-  `commit`。**build-id 才是身份**，日期和 sha 只是方便人看。
+- `manifest.txt` 保持**纯校验格式**（`sha256sum -c` 直接能跑）；元数据另放 `release.txt`：
+  `build-id`（manifest 的内容哈希）、`version`、`commit`、`date`。
+  **build-id 才是身份**，日期和 sha 只是方便人看。
 - 不自动清理旧的 `releases/`；`--keep N` 留到需要时再加。
 
 不做"按日期命名目录"的原因：日期不标识内容（一天两次构建就撞名）、会无界增长、
