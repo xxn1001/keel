@@ -4,7 +4,7 @@ title: Atomic A/B update and rollback
 status: accepted
 target: v0.2/v0.3
 owner: TBD
-updated: 2026-11-26
+updated: 2026-11-29
 depends: [F-002, F-005]
 ---
 
