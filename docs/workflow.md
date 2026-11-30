@@ -1,6 +1,6 @@
 # 协作与分支模型
 
-> 状态：accepted | 更新：2026-11-10
+> 状态：accepted | 更新：2026-11-30
 > 本文定义分支、commit、设计 PR、实现 PR、review、merge、release。
 > 测试策略见 [`testing.md`](testing.md)，CI 见 [`ci.md`](ci.md)。
 
@@ -143,7 +143,7 @@ ci: cache Buildroot downloads
 
 - `docs/features/F-xxx.md`（范围、接口、失败模式、验收）。
 - 新 ADR 或更新 Q。
-- 必要时更新 `layout.md`、`initrd.md`、`roadmap.md`。
+- 必要时更新 `design/layout.md`、`design/initrd.md`、`roadmap.md`。
 - 不写实现代码。
 
 分支：
