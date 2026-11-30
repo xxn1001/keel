@@ -2,9 +2,9 @@
 id: F-011
 title: Installer
 status: accepted
-target: v0.1/v0.3
+target: v0.1/v0.2/v0.3
 owner: TBD
-updated: 2026-11-26
+updated: 2026-11-30
 depends: [F-001, F-002, F-004, F-015, F-005]
 ---
 
@@ -44,6 +44,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | 版本 | 内容 |
 |---|---|
 | v0.1 | 非交互最小版：`--disk` + `--source`、`--dry-run`、区分退出码。够 CI 和本地测试用 |
+| v0.2 | `--list` 与手动安装；见 [releases/v0.2](../releases/v0.2/design.md) M4 |
 | v0.3 | 交互确认、进度输出、从 U 盘自动找载荷、失败后清理提示 |
 
 ## 3. User-visible behavior
@@ -58,13 +59,13 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 
 | 接口 | 说明 |
 |---|---|
-| `installer/keel-install` | 入口；住在 recovery 树里，`/sbin/keel-install`；**C 二进制**，shell 只做测试装置的胶水 |
+| `/sbin/keel-install` | 入口；住在 recovery 树里；**C 二进制**，源码 `src/installer/main.c`，shell 只做测试装置的胶水 |
 | `--disk /dev/vdX` | 目标盘 |
 | `--source <dir>` | 载荷目录（U 盘挂载点或任意目录）。**只认目录，不认传输方式** |
 | `--dry-run` | 打印计划，不动盘；允许对普通文件跑（测试用），真实运行只接受块设备 |
 | `--force` | 覆盖已有分区表和非激活 VG；激活 VG 必须先 `vgchange -an` |
 | `--timeout <sec>` | 每步等待的上限，默认 60；没有无限循环 |
-| `efibootmgr`/`bootctl` | NVRAM |
+| `bootctl` | 写 NVRAM 与引导条目；recovery 树没有 `efibootmgr` |
 
 ## 5. Design
 
@@ -72,7 +73,8 @@ depends: [F-001, F-002, F-004, F-015, F-005]
    载荷来自 `--source`；这个目录可以是 U 盘挂载点，也可以是 QEMU 挂进来的第二块盘。
    安装器**只认目录**，不关心载荷是 U 盘、9p 还是别的什么。
 1. 拒绝：不是整块磁盘或块设备、已被挂载、上面已有 VG 且未给 `--force`
-   或该 VG 仍处于激活状态、小于 8 GiB、`--source` 里缺文件或不是有效镜像。
+   或该 VG 仍处于激活状态、小于 8 GiB 或没有 data 空间、逻辑扇区不是 512 字节、
+   `--source` 里缺文件或不是有效镜像。
 2. `wipefs -a`；`sfdisk` 写 GPT：p1 `esp` 1 GiB (`EF00`)、p2 `recovery` 1 GiB (`8300`)、
    p3 `system` 6 GiB (`8E00`)、p4 `data` 到盘尾 (`8300`)，1 MiB 对齐。
 3. `partx -a`，然后调 `/sbin/keel-discover`（复用 initrd 的 `discover.sh`），
@@ -84,7 +86,8 @@ depends: [F-001, F-002, F-004, F-015, F-005]
    - `partx -a` 之前先做一次 best-effort 的 `partx -d`，清掉内核里的旧分区映射，
      这样 `--force` 重装已有分区表的盘也能走通。
 4. `pvcreate` / `vgcreate system` / `lvcreate` `root_a` 2G、`root_b` 2G、`etc` 1G；
-   `vgmknodes`；轮询到 `/dev/system/root_a` 出现（recovery 里没有 udev，这一步必须等）。
+   `vgmknodes`；轮询到 `/dev/system/root_a`、`root_b`、`etc` 都出现（recovery 里没有 udev，
+   这一步必须等）。
 5. **先写 root**：`rootfs.erofs` → `root_a` 和 `root_b`（两槽写同一份，A/B 起点一致）；
    `recovery.erofs` → `p2`。
 6. **再从 root 播种 `/etc`**：`mount -o ro /dev/system/root_a /mnt/root`；
@@ -146,7 +149,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | LVM 创建失败 | 停止；`vgchange -an` + `vgremove`（如仍有 VG）+ `wipefs` 后重来 |
 | btrfs 子卷失败 | 停止；清 data 重来 |
 | ESP 安装失败 | 检查 vfat/`systemd-bootx64.efi` |
-| NVRAM 没写 | `efibootmgr` 手动加；rescue |
+| NVRAM 没写 | 用宿主机 `efibootmgr` 或 rescue 手动加 |
 | 首启没生成 machine-id | 检查 `/etc` 挂载/权限 |
 
 ## 7. Acceptance criteria
@@ -157,7 +160,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 - [ ] `findmnt -R /` 正确：erofs/ext4/btrfs/vfat。
 - [ ] `lvs` 三个 LV active。
 - [ ] `bootctl list` 有 A/B（recovery UKI 是 v0.2）。
-- [ ] `efibootmgr -v` 指向目标 ESP。
+- [ ] `bootctl list` 或 OVMF 启动项指向目标 ESP（recovery 树没有 `efibootmgr`）。
 - [ ] `/etc/machine-id` 非空且唯一。
 - [ ] `/etc/fstab` 没有核心挂载 entry。
 - [ ] 重启 5 次，无 emergency。
@@ -182,3 +185,5 @@ E2：空盘（qcow2）安装 → 首启 → 重启；E3：目标服务器（保�
 | 2026-11-20 | 移入 recovery 树；`--payload` 改 `--source`；v0.1 出非交互最小版 |
 | 2026-11-20 | `/etc` 播种改为"先写 root，再从挂载的 root 复制"；明确不用 `etc.tar`、不 loop 挂镜像 |
 | 2026-11-29 | 审计：`--force` 覆盖非激活 VG；拒绝整盘以外的设备；校验载荷镜像和 manifest |
+| 2026-11-30 | 补 v0.2 手动安装；步骤对齐 `src/installer/main.c` 的拒绝条件和等待路径 |
+| 2026-11-30 | NVRAM 验收改用 `bootctl`/OVMF；recovery 树没有 `efibootmgr` |
