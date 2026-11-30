@@ -1,6 +1,6 @@
 # 磁盘布局
 
-> 状态：accepted | 更新：2026-11-14
+> 状态：accepted | 更新：2026-11-30
 > 本文只放 GPT / LVM / 文件系统 / 挂载的表和理由。安装命令见 F-011。
 
 ## 1. 设计原则
@@ -91,7 +91,7 @@ UEFI
        mount data subvol=home  /sysroot/home  (btrfs, rw)
        mount ESP               /sysroot/boot  (vfat, rw)
        switch_root
-  -> systemd (multi-user.target, sshd, serial getty)
+  -> systemd (multi-user.target, serial getty; sshd in v0.3)
 ```
 
 失败处理：
@@ -161,7 +161,7 @@ v0.1 没有该条目，只能靠 initrd 的 fallback 进入。见
 ```text
 # keel2: critical mounts are owned by initrd.
 # Do not add /, /etc, /var, /home, or /boot here.
-# See docs/initrd.md and docs/layout.md.
+# See docs/design/initrd.md and docs/design/layout.md.
 ```
 
 recovery 有自己的 `/etc/fstab`；要修 system 的 `/etc`，在 recovery 里手动：

@@ -1,9 +1,9 @@
 ---
 id: Q-0011
 question: Is a systemd-based (P1) initrd worth building at all?
-blocking: F-005 / v0.2 (was a commitment, now deferred)
+blocking: F-005 / v0.3 (was a commitment, now deferred)
 owner: TBD
-updated: 2026-11-14
+updated: 2026-11-30
 ---
 
 # Q-0011 P1 initrd 是否值得做

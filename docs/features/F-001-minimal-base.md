@@ -4,7 +4,7 @@ title: Minimal bootable base
 status: accepted
 target: v0.1
 owner: TBD
-updated: 2026-11-10
+updated: 2026-11-30
 depends: []
 ---
 
@@ -41,18 +41,18 @@ depends: []
 
 | 接口 | 说明 |
 |---|---|
-| `buildroot/configs/keel_defconfig` | rootfs 配置 |
-| `buildroot/configs/keel_initrd_defconfig` | initrd 配置 |
-| `buildroot/linux.fragment` | 内核配置增量 |
-| `buildroot/rootfs-overlay/` | `/etc` 模板、units、networkd |
-| `buildroot/post-image.sh` | rootfs tar → erofs；initrd cpio；UKI（P1） |
-| `output/` | kernel、rootfs、initrd、UKI、manifest |
+| `configs/keel_qemu_x86_64_defconfig` | rootfs + kernel 配置 |
+| `board/qemu/x86_64/linux.config`、`linux.fragment` | 内核配置与增量 |
+| `board/qemu/x86_64/rootfs-overlay/` | `/etc` 模板、units、networkd |
+| `board/qemu/x86_64/post-build.sh` | os-release、fstab、machine-id、`/usr/etc` 基线 |
+| `board/qemu/x86_64/post-image.sh` | initrd/recovery 组装、UKI、manifest |
+| `out/images/`、`out/target/` | 产物与组装源树 |
 
 ## 5. Design
 
 - Buildroot 直接出 `rootfs.erofs`（`BR2_TARGET_ROOTFS_EROFS=y`）；不再产 `rootfs.tar`。
 - initrd 和 recovery 由 `tools/mkinitrd.sh` / `tools/mkrecovery.sh` 从同一棵 `out/target`
-  抽文件组装，**不需要第二个 Buildroot 配置**（早期设想的 `O=output/initrd` 没有采用）。
+  抽文件组装，**不需要第二个 Buildroot 配置**（早期设想的独立 initrd 配置没有采用）。
 - kernel 用 `BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE` + fragment；先 `localmodconfig` 再手工裁剪。
 - systemd 用 `BR2_INIT_SYSTEMD=y`；`BR2_ROOTFS_MERGED_USR=y`。
 - 串口：kernel cmdline `console=tty0 console=ttyS0,115200`。
@@ -83,7 +83,7 @@ depends: []
 
 ## 9. Test plan
 
-E1/E2：`tools/qemu.sh` 启动；串口抓日志；`systemctl --failed`；重启 5 次。
+E1/E2：`tools/qemu/run-uki-smoke.sh` 启动；串口抓日志；`systemctl --failed`；重启 5 次。
 E3：目标服务器上重复一次。
 
 ## 10. Changelog
@@ -91,3 +91,4 @@ E3：目标服务器上重复一次。
 | 日期 | 变更 |
 |---|---|
 | 2026-11-10 | 初稿 |
+| 2026-11-30 | 路径对齐仓库：`configs/`、`board/qemu/x86_64/`、`out/images/` |

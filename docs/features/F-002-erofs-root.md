@@ -4,7 +4,7 @@ title: erofs root LVs with A/B
 status: accepted
 target: v0.1
 owner: TBD
-updated: 2026-11-13
+updated: 2026-11-30
 depends: [F-001, F-005]
 ---
 
@@ -51,7 +51,7 @@ depends: [F-001, F-005]
 
 - 每个 root LV 2 GiB；erofs 内容通常 300–600 MiB，留余量。
 - 安装时**不是**在目标机上现做 erofs，而是把构建好的 `out/images/rootfs.erofs`
-  原样写进 `root_a` 和 `root_b`（`dd` + fsync）。这样两个槽的起点完全一致，
+  原样写进 `root_a` 和 `root_b`（整块写入 + fsync）。这样两个槽的起点完全一致，
   也不需要安装环境里有 `mkfs.erofs` 的源目录。
 - 重建某个槽时才需要 `mkfs.erofs`（`--all-root`，直接写 LV）。
 - cmdline 示例（UKI 里的真实值）：
@@ -74,7 +74,7 @@ root=/dev/system/root_a ro rootfstype=erofs console=tty0 console=ttyS0,115200 sy
 | root LV 挂不上 | recovery |
 | 槽内容损坏 | 切另一个槽；recovery |
 | 写槽写到一半 | 旧槽仍可启动；更新器拒绝半个 UKI |
-| 误写活动槽 | 禁止；更新器先读 `/proc/cmdline` 判断当前槽 |
+| 误写活动槽 | 禁止；更新器读 `/var/lib/keel/boot-ok` 判断当前槽（recovery 里没有 `root=`） |
 
 ## 7. Acceptance criteria
 
@@ -102,3 +102,4 @@ E3：真机 NVMe 上重复。
 |---|---|
 | 2026-11-10 | 初稿（物理分区） |
 | 2026-11-13 | 改为 system VG 的 root LV；路径 `/dev/system/*` |
+| 2026-11-30 | 当前槽从 boot-ok 读取，不再写 `/proc/cmdline`；安装写入不依赖 `dd` |

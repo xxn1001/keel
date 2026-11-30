@@ -1,6 +1,6 @@
 # Lessons
 
-> 状态：living document | 更新：2026-11-14
+> 状态：living document | 更新：2026-11-30
 > 从上一个项目提取的通用失败模式。**不引用旧编号、不假设读者看过旧仓库。**
 > 每条都写：现象、根因、规则、怎么验、适用于哪些 feature。
 
@@ -38,9 +38,9 @@
 
 ## L-004 启动条目命名/计数是一个状态机
 
-**现象**：`bootctl set-oneshot` 传了带 `+3` 的名字，one-shot 被静默忽略；或者 bless 后条目名不对；回滚没发生。
-**根因**：文件名（`keel-b+3.efi`）和 entry ID（`keel-b`）不是一个东西；boot counting 的 tries-left 在文件名里。
-**规则**：候选写 `keel-<slot>+3.efi`；`bootctl set-oneshot` 用不带 `+3` 的 entry ID；成功由 `systemd-bless-boot` 改名。
+**现象**：`bootctl set-oneshot` 传了带 `+10` 的名字，one-shot 被静默忽略；或者 bless 后条目名不对；回滚没发生。
+**根因**：文件名（`keel-b+10.efi`）和 entry ID（`keel-b`）不是一个东西；boot counting 的 tries-left 在文件名里。
+**规则**：候选写 `keel-<slot>+10.efi`；`bootctl set-oneshot` 用不带 `+10` 的 entry ID；成功由 `systemd-bless-boot` 改名。
 **怎么验**：`bootctl list` 看 tries-left；故意让候选失败，确认回旧槽；`ls /boot/EFI/Linux` 看 `.failed`/计数条目。
 **适用于**：F-003、F-012。
 
@@ -50,7 +50,7 @@
 **根因**：可写配置和大量数据共享同一个文件系统；没有预留/预算。
 **规则**：可写区（`/etc`、data）留 >=10% 空闲；写大块数据前先 `df`；失败要清理；不要把 `/etc` 和日志/镜像/容器存储塞进同一个无上限目录。
 **怎么验**：把 `/var` 写满，确认 `/etc` 仍可写；看 `keel-data-guard` 类似的预算逻辑是否触发。
-**适用于**：F-004、F-007、F-008、F-014。
+**适用于**：F-004、F-014；zram/podman 打包项见 [`roadmap.md`](roadmap.md)。
 
 ## L-006 镜像里不能带机器身份
 
