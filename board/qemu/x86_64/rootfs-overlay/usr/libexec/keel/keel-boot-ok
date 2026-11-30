@@ -5,8 +5,14 @@ set -eu
 log() { echo "keel-boot-ok: $*"; }
 skip() { log "$*"; exit 0; }
 
+cmdline=${KEEL_CMDLINE_FILE:-/proc/cmdline}
+boot_dir=${KEEL_BOOT_DIR:-/boot}
+bless_boot=${KEEL_BLESS_BOOT:-/usr/lib/systemd/systemd-bless-boot}
+marker=${KEEL_BOOT_OK:-/var/lib/keel/boot-ok}
+repaired=${KEEL_BOOT_REPAIRED:-/var/lib/keel/boot-repaired}
+
 slot=unknown
-case "$(cat /proc/cmdline)" in
+case "$(cat "$cmdline")" in
     *root=/dev/system/root_a*) slot=a ;;
     *root=/dev/system/root_b*) slot=b ;;
 esac
@@ -37,17 +43,30 @@ failed=$(systemctl list-units --state=failed --no-legend --no-pager \
     2>/dev/null || true)
 [ -z "$failed" ] || skip "failed units: $failed"
 
-if /usr/lib/systemd/systemd-bless-boot good; then
-    log "blessed slot $slot"
+if [ "$(findmnt -n -o TARGET "$boot_dir" 2>/dev/null || true)" != \
+    "$boot_dir" ]; then
+    log "ESP not mounted; skipping bless"
 else
-    log "bless failed"
+    counted=
+    for f in "$boot_dir/EFI/Linux/keel-${slot}+"*.efi; do
+        [ -e "$f" ] || continue
+        counted=$f
+        break
+    done
+    if [ -z "$counted" ]; then
+        log "slot $slot already blessed"
+    elif "$bless_boot" good; then
+        log "blessed slot $slot"
+    else
+        log "bless failed"
+    fi
 fi
 
-mkdir -p /var/lib/keel
+mkdir -p "$(dirname "$marker")"
 boot_id=$(cat /proc/sys/kernel/random/boot_id)
 now=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 printf '%s slot=%s boot_id=%s\n' "$now" "$slot" "$boot_id" \
-    > /var/lib/keel/boot-ok
-rm -f /var/lib/keel/boot-repaired
+    > "$marker"
+rm -f "$repaired"
 sync
 log "recorded slot=$slot boot_id=$boot_id"
