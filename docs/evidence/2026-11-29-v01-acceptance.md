@@ -352,3 +352,39 @@ A-015/A-019/A-020/A-022/A-025。A-003/A-009/A-011/A-024 保持 doc-confirmed。
 - 测试装置在 D.5 早期遇到两个问题：`-kernel` 直启下 `bootctl set-default`
   报 "Not booted with a supported boot loader"，以及 EFI `LoaderEntryDefault`
   残留；最终 clean 序列已重跑，产品代码未改。
+
+## 补记（2026-11-30）：稳态 bless 噪音
+
+问题：`keel-boot-ok` 每次启动都无条件调用 `systemd-bless-boot good`；槽已经
+bless 成 `keel-a.efi` 后没有 counted 文件可 bless，于是从第二次启动起每次都记
+`bless failed`。修法：先确认 `/boot` 是否挂载，再看当前槽有没有
+`keel-<slot>+*.efi`；ESP 未挂 -> `ESP not mounted; skipping bless`，已 bless ->
+`slot <slot> already blessed`，只有存在 counted 文件才调用 bless；marker 始终写。
+
+1. 连续三次正常启动，`journalctl -b -u keel-boot-ok.service`：
+
+```text
+boot 1: keel-boot-ok: blessed slot a
+boot 2: keel-boot-ok: slot a already blessed
+boot 3: keel-boot-ok: slot a already blessed
+```
+
+三次都写入 `boot-ok`，三次日志都没有 `bless failed`。
+
+2. `keel.fail=esp` 启动：`/boot` 未挂，但仍写 marker。
+
+```text
+keel-boot-ok: ESP not mounted; skipping bless
+keel-boot-ok: recorded slot=a boot_id=3ef27632-3f87-4e53-990b-401631a4d22a
+findmnt /boot -> rc=1
+```
+
+3. 把 A 从 `keel-a.efi` 改回 `keel-a+10.efi` 后重启，重新走 bless：
+
+```text
+keel-boot-ok: blessed slot a
+keel-boot-ok: recorded slot=a boot_id=9a9ecb18-14b5-4e34-9920-b55653d4d770
+bootctl list: source /boot/EFI/Linux/keel-a.efi
+```
+
+同次日志没有 `bless failed`。

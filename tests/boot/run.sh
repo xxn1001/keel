@@ -4,7 +4,7 @@ set -eu
 
 test_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 status=0
-for test in test-boot-repair.sh; do
+for test in test-boot-repair.sh test-boot-ok.sh; do
     echo "== $test"
     sh "$test_dir/$test" || status=1
 done
