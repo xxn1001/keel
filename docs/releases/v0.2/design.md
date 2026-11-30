@@ -53,7 +53,7 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 | # | 内容 | 产出 | 依赖 |
 |---|---|---|---|
 | M1 | 产物布局标准化 | `out/images` / `out/payload` / `out/releases/<id>`；manifest 加 build-id | — |
-| M2 | FHS 调整 | `/srv`、`/opt`、`/usr/local` → `/var/*`；`/media` → `/run/media`；安装器建目标目录 | M1 |
+| M2 | FHS 调整 | 见 §6；安装器建目标目录 | M1 |
 | M3 | 声明式尺寸 | `board/common/install-defaults.mk` + `build.local` 覆盖 + CLI 参数 + 容量校验 | M1 |
 | M4 | 手动安装 | `keel-install --list`；文档写"进 recovery shell 怎么判断装哪块盘" | M3 |
 | M5a | 更新器：写非活动 LV | `keel-update write`：校验载荷、写 root LV、写 UKI | M1 |
@@ -97,7 +97,33 @@ out/
 不做"按日期命名目录"的原因：日期不标识内容（一天两次构建就撞名）、会无界增长、
 并且把"当前构建"和"归档"混成一个东西。
 
-## 6. 风险
+## 6. FHS 调整（M2 细节）
+
+`/` 是只读 erofs，所以 `/opt`、`/srv`、`/usr/local` 现在**根本写不进去**。把它们指到
+`/var`（data 分区）既是 Fedora 的做法，也是唯一让它们可用的做法。
+
+| 链接 | 目标 | 说明 |
+|---|---|---|
+| `/srv` | `/var/srv` | 服务数据 |
+| `/opt` | `/var/opt` | 第三方软件 |
+| `/usr/local` | `/var/usrlocal` | 本地安装 |
+| `/media` | `/run/media` | 可移动介质；`/run` 是 tmpfs，重启即清 |
+
+注意 `/usr/local` 的目标是 `/var/usrlocal`，**不是** `/var/usr/local`——多一层目录没有
+任何收益，反而多一条"谁创建 `/var/usr`"的规矩。
+
+`/mnt` **保留为普通空目录**：FHS 要求它存在，而且挂载不需要写父目录，只读根上照样
+能 `mount /dev/sdb1 /mnt`。
+
+配套：
+
+- 安装器在 var 子卷里创建 `/var/srv`、`/var/opt`、`/var/usrlocal`，否则新装的机器上
+  这四个链接全是悬空的；
+- `/var` 没挂上时它们会悬空——这是可接受的降级（data 坏了本来就要进 recovery），
+  但要在文档里写明，免得被当成 bug 报；
+- recovery 分区**不改**，保持原样。
+
+## 7. 风险
 
 | 风险 | 对策 |
 |---|---|
@@ -107,7 +133,7 @@ out/
 | 真机硬件差异一次性爆发 | gate 第 6 条要求 U 盘装一次，不把差异全留到 v0.3 |
 | 更新器把"半写"当成功 | 写 LV 后校验镜像 magic；UKI 最后写（ADR-0006 的顺序） |
 
-## 7. 不在本文
+## 8. 不在本文
 
 - 启动链与 initrd 的行为契约：[`design/initrd.md`](../../design/initrd.md)
 - 磁盘布局：[`design/layout.md`](../../design/layout.md)
