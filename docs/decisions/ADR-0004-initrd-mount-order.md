@@ -47,6 +47,6 @@ machine-id 可能变成 transient，journald/sysusers/tmpfiles 行为异常。
 
 ## References
 
-- [initrd.md](../initrd.md)
+- [initrd.md](../design/initrd.md)
 - [F-005](../features/F-005-systemd-initrd.md)
 - [ADR-0003](ADR-0003-etc-volume.md)

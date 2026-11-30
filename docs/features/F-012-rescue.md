@@ -114,10 +114,10 @@ recovery 改用 systemd 做 init；需要规则驱动的设备命名或权限。
 - ESP 上的 recovery UKI：cmdline 只有 `keel.recovery=1` 和 `keel.mode=rescue`，
   **不写 `root=`**——P0 的白名单只认 `/dev/system/root_a|root_b`，
   而 recovery 的根由 initrd 的 `switch_root` 决定，不经过 `root=`。
-  见 [initrd.md](../initrd.md) §5.3。
+  见 [initrd.md](../design/initrd.md) §5.3。
 - 正常 initrd 在 `vgchange`/root/etc/data 失败时挂 recovery 并 `switch_root`。
 - `keel.recovery=1` 直接进 recovery。
-- P1 unit 实现见 [Q-0009](../open/Q-0009-recovery-fallback.md)。
+- P1 unit 实现见 [Q-0009](../questions/Q-0009-recovery-fallback.md)。
 
 ### 5.3 known-good
 
@@ -159,8 +159,8 @@ recovery 改用 systemd 做 init；需要规则驱动的设备命名或权限。
 
 - recovery 决策：[ADR-0014](../decisions/ADR-0014-recovery-partition.md)。
 - 救援介质：[ADR-0011](../decisions/ADR-0011-rescue-media.md)。
-- USB 内容：[Q-0004](../open/Q-0004-rescue-usb.md)。
-- fallback unit：[Q-0009](../open/Q-0009-recovery-fallback.md)。
+- USB 内容：[Q-0004](../questions/Q-0004-rescue-usb.md)。
+- fallback unit：[Q-0009](../questions/Q-0009-recovery-fallback.md)。
 
 ## 9. Test plan
 

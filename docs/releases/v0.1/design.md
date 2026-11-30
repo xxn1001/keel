@@ -1,13 +1,15 @@
 # v0.1 Walking Skeleton 设计
 
-> 状态：draft | 更新：2026-11-20
-> 这是**执行契约**，不是架构文档。架构见 [ADR-0010](decisions/ADR-0010-buildroot.md) /
-> [ADR-0012](decisions/ADR-0012-system-vg.md) / [ADR-0013](decisions/ADR-0013-data-partition.md) /
-> [ADR-0014](decisions/ADR-0014-recovery-partition.md) / [ADR-0015](decisions/ADR-0015-boot-failure-contract.md)。
+> 状态：**frozen**（v0.1 已发布，2026-11-30）| 最后修改：2026-11-20
+> 这是**执行契约**，不是架构文档。它只描述 v0.1 当时的计划与验收，不再更新；
+> 想知道系统现在是什么样，看 [`design/`](../../design)。
+> 架构决策见 [ADR-0010](../../decisions/ADR-0010-buildroot.md) /
+> [ADR-0012](../../decisions/ADR-0012-system-vg.md) / [ADR-0013](../../decisions/ADR-0013-data-partition.md) /
+> [ADR-0014](../../decisions/ADR-0014-recovery-partition.md) / [ADR-0015](../../decisions/ADR-0015-boot-failure-contract.md)。
 
 ## 1. 这个文档解决什么问题
 
-[layout.md](layout.md) 和 [initrd.md](initrd.md) 描述了**目标状态**，但没说：
+[layout.md](../../design/layout.md) 和 [initrd.md](../../design/initrd.md) 描述了**目标状态**，但没说：
 
 - v0.1 到底只承诺什么；
 - 用什么顺序把它做出来；
@@ -37,7 +39,7 @@
 |---|---|---|
 | 自动 A/B 更新与回滚 | 依赖 boot counting 实测，W-2 之后 | v0.2 |
 | ESP 上的 recovery UKI | v0.1 的 fallback 直接挂 recovery 分区，不需要额外 UKI；它防的是 initrd 本身坏掉。**ADR-0016 起它还是"下次启动进 recovery"的入口，不再是可选项** | v0.2 |
-| P1（systemd initrd） | 见 [Q-0011](open/Q-0011-initrd-p1.md) | 未定 |
+| P1（systemd initrd） | 见 [Q-0011](../../questions/Q-0011-initrd-p1.md) | 未定 |
 | 安装器的交互界面 | 先只有非交互 | v0.3 |
 | zram、podman、备份、状态工具 | 与启动链正交 | v0.3+ |
 | 签名、dm-verity、Secure Boot | ADR-0007 已排除 | future |
@@ -97,7 +99,7 @@ qemu-system-x86_64 -m 2048 -nographic \
 ### 5.2 前置
 
 - W-0 完成。
-- `disk.qcow2` 由安装器脚本在 **guest 内**生成（见 [Q-0010](open/Q-0010-image-build-harness.md)）；
+- `disk.qcow2` 由安装器脚本在 **guest 内**生成（见 [Q-0010](../../questions/Q-0010-image-build-harness.md)）；
   host 上不需要 loop，也不需要 root。
 
 ### 5.3 步骤
@@ -124,20 +126,20 @@ qemu-system-x86_64 -m 2048 -nographic \
 | 10 | `keel.fail=data` | 进 recovery |
 | 11 | `keel.fail=esp` | 继续启动，`/boot` 未挂，警告可见 |
 
-第 7-11 项依赖 `keel.fail=` 注入开关，见 [ADR-0015](decisions/ADR-0015-boot-failure-contract.md)。
+第 7-11 项依赖 `keel.fail=` 注入开关，见 [ADR-0015](../../decisions/ADR-0015-boot-failure-contract.md)。
 
 ### 5.5 放弃条件
 
 出现任一条就**停下来写结论**，不要继续堆时间：
 
 - `mkfs.erofs` 无法直接写 LV 路径（只能先出镜像文件再 `dd`）：重开 ADR-0002/0012。
-- 纯 busybox 的 initrd 无法可靠激活 VG（必须带 udev），导致 initrd 体积或复杂度超出预期：记结论，改 [Q-0011](open/Q-0011-initrd-p1.md) 的取舍。
+- 纯 busybox 的 initrd 无法可靠激活 VG（必须带 udev），导致 initrd 体积或复杂度超出预期：记结论，改 [Q-0011](../../questions/Q-0011-initrd-p1.md) 的取舍。
 - erofs 挂在 LV 上时内核报 `EUCLEAN` 或只读异常。
 
 ### 5.6 时间盒
 
 W-1 单次不超过 **2 个工作日**。到点没跑到 multi-user 就写结论，把卡点记进
-[verification.md](verification.md) 的证据栏，下一轮再开。
+[verification.md](../../verification.md) 的证据栏，下一轮再开。
 
 ## 6. W-2：引导链 spike
 
@@ -179,7 +181,7 @@ W-1 单次不超过 **2 个工作日**。到点没跑到 multi-user 就写结论
 
 ## 8. 证据格式
 
-每个 spike 的结论都按这个格式记，写进 [verification.md](verification.md) 或该 spike 的
+每个 spike 的结论都按这个格式记，写进 [verification.md](../../verification.md) 或该 spike 的
 `RESULT.md`。没有命令输出的"验证通过"一律不算。
 
 ```text
@@ -199,7 +201,7 @@ spike 分支**不合并**，但也不删除；分支名 + commit sha 必须写�
 
 ## 9. 不在本文范围
 
-- W-0 之前的工具选择（Buildroot 版本）：[Q-0003](open/Q-0003-buildroot-components.md)。
+- W-0 之前的工具选择（Buildroot 版本）：[Q-0003](../../questions/Q-0003-buildroot-components.md)。
 - 安装器的完整流程：F-011。
 - 更新的原子性与回滚策略：F-003、ADR-0006。
 
@@ -223,7 +225,7 @@ spike 分支**不合并**，但也不删除；分支名 + commit sha 必须写�
 - **V2 排在 V3/V4 之前**：设备发现是唯一"没有第二套实现可以对照"的逻辑，必须最先钉死。
   它用 spike 的一次性装置验证——这反过来证明 initrd 不依赖安装器的内部实现。
 - **V3 一次出两棵树**：同一份 recovery 内容既打成 `recovery.erofs`（分区用）又打成
-  `recovery.cpio`（安装时 RAM 用），见 [ADR-0016](decisions/ADR-0016-maintenance-in-recovery.md)。
+  `recovery.cpio`（安装时 RAM 用），见 [ADR-0016](../../decisions/ADR-0016-maintenance-in-recovery.md)。
 - **V5 只做移植**：`keel-boot-ok` / `keel-boot-repair` 在 W-2 已经跑通，这一期是把
   spike 代码整理成可维护的产品代码，不新增行为。
 
@@ -231,8 +233,8 @@ spike 分支**不合并**，但也不删除；分支名 + commit sha 必须写�
 
 | 调整 | 理由 |
 |---|---|
-| **F-011 进入 v0.1**（最小非交互版） | [Q-0010](open/Q-0010-image-build-harness.md) 决定安装器就是测试装置；没有它造不出可验收的盘 |
-| **写盘工具移到 recovery** | [ADR-0016](decisions/ADR-0016-maintenance-in-recovery.md)；system root 不含 `keel-install` / `keel-update` |
+| **F-011 进入 v0.1**（最小非交互版） | [Q-0010](../../questions/Q-0010-image-build-harness.md) 决定安装器就是测试装置；没有它造不出可验收的盘 |
+| **写盘工具移到 recovery** | [ADR-0016](../../decisions/ADR-0016-maintenance-in-recovery.md)；system root 不含 `keel-install` / `keel-update` |
 | v0.1 仍**不做** A/B 切换 | §2.2 不变：`root_b` 建出来但不切 |
 
 ### 10.2 测试要求（六期通用）

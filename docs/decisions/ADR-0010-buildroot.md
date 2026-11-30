@@ -48,5 +48,5 @@ LFS 的大量时间在 toolchain/glibc；Yocto 的 layer/recipe 对单机项目�
 ## References
 
 - [F-001](../features/F-001-minimal-base.md)
-- [Q-0003](../open/Q-0003-buildroot-components.md)
+- [Q-0003](../questions/Q-0003-buildroot-components.md)
 - [lessons.md](../lessons.md) L-008

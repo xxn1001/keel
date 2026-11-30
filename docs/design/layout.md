@@ -47,7 +47,7 @@
 | `var` | `/var` | journald、podman 存储 |
 | `home` | `/home` | 用户数据 |
 
-- data 分区使用剩余空间；btrfs 是 v1 基线；zfs 见 [Q-0008](open/Q-0008-data-fs.md)。
+- data 分区使用剩余空间；btrfs 是 v1 基线；zfs 见 [Q-0008](../questions/Q-0008-data-fs.md)。
 - `/etc` **不**在 data；它在 `system/etc`。
 - `/var` 和 `/home` 共享 data 的空闲空间；这是明确取舍。
 - 缓解措施：journald `SystemMaxUse`、podman prune、80% 告警、`btrfs scrub`、`btrfs send` 到 USB。
@@ -103,7 +103,7 @@ UEFI
 维护入口（v0.2 起）：ESP 上的 `keel-recovery` 条目。运行中的系统用
 `bootctl set-oneshot keel-recovery` 请求"下次启动进 recovery"，由它执行安装或更新。
 v0.1 没有该条目，只能靠 initrd 的 fallback 进入。见
-[ADR-0016](decisions/ADR-0016-maintenance-in-recovery.md)。
+[ADR-0016](../decisions/ADR-0016-maintenance-in-recovery.md)。
 
 ## 7. 为什么这样分
 
@@ -119,7 +119,7 @@ v0.1 没有该条目，只能靠 initrd 的 fallback 进入。见
 - ext4 简单、可 fsck、可在线扩、可 tar/快照。
 - `/etc` 不跟 root 槽走；换槽不丢 machine-id/ssh key/networkd。
 - 新镜像的 `/etc` 默认值不自动生效；出厂基线在 `/usr/etc`，用
-  `diff -r --no-dereference /usr/etc /etc` 比较（见 [ADR-0017](decisions/ADR-0017-etc-baseline.md)）。
+  `diff -r --no-dereference /usr/etc /etc` 比较（见 [ADR-0017](../decisions/ADR-0017-etc-baseline.md)）。
 
 ### 7.3 `/var`/`/home` 在 data
 
@@ -215,6 +215,6 @@ umount /mnt
 
 ## 12. 待定
 
-- data 文件系统最终选择：见 [Q-0008](open/Q-0008-data-fs.md)。
-- 精确尺寸/目标盘：见 [Q-0002](open/Q-0002-disk-sizes.md)。
-- recovery 更新策略：见 [F-012](features/F-012-rescue.md)。
+- data 文件系统最终选择：见 [Q-0008](../questions/Q-0008-data-fs.md)。
+- 精确尺寸/目标盘：见 [Q-0002](../questions/Q-0002-disk-sizes.md)。
+- recovery 更新策略：见 [F-012](../features/F-012-rescue.md)。

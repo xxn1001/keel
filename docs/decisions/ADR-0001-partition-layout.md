@@ -50,6 +50,6 @@ GPT 固定 4 个物理分区：
 
 ## References
 
-- [layout.md](../layout.md)
+- [layout.md](../design/layout.md)
 - [F-002](../features/F-002-erofs-root.md)
 - [ADR-0002](ADR-0002-lvm-state.md)

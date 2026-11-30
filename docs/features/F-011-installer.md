@@ -16,7 +16,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 安装器只做一次；不要长成第二个 `os-install`。
 
 它同时是 **v0.1 唯一的造盘手段**：host 上没有 loop、没有 root，装不出盘；
-[Q-0010](../open/Q-0010-image-build-harness.md) 因此规定"安装器就是测试装置"。
+[Q-0010](../questions/Q-0010-image-build-harness.md) 因此规定"安装器就是测试装置"。
 所以它从 v0.1 就开始存在，只是没有交互界面。
 
 按 [ADR-0016](../decisions/ADR-0016-maintenance-in-recovery.md)，**安装器住在 recovery 树里**，
@@ -167,7 +167,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 - system VG：[ADR-0012](../decisions/ADR-0012-system-vg.md)。
 - data：[ADR-0013](../decisions/ADR-0013-data-partition.md)。
 - recovery：[ADR-0014](../decisions/ADR-0014-recovery-partition.md)。
-- 精确尺寸：[Q-0002](../open/Q-0002-disk-sizes.md)。
+- 精确尺寸：[Q-0002](../questions/Q-0002-disk-sizes.md)。
 
 ## 9. Test plan
 

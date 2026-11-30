@@ -19,7 +19,7 @@ Feature 是一个**能力**，不是任务。例如“A/B 更新 + 回滚”是�
 1. 先在 `outline.md` 的特征表加一行（维护者）。
 2. 复制 [`../templates/feature.md`](../templates/feature.md) 到 `F-xxx-name.md`。
 3. 填 front matter 和 Why/Scope；状态先 `idea` 或 `accepted`。
-4. 如果涉及架构决策，写 `open/Q-xxxx.md`，不要自己拍板。
+4. 如果涉及架构决策，写 `questions/Q-xxxx.md`，不要自己拍板。
 5. 设计完成后状态改 `design`；开始写代码改 `implementing`；验收通过改 `done`。
 
 ### 2.1 设计与实现分开
@@ -59,5 +59,5 @@ Feature 是一个**能力**，不是任务。例如“A/B 更新 + 回滚”是�
 
 - [`../templates/feature.md`](../templates/feature.md)
 - [`../templates/adr.md`](../templates/adr.md)
-- [`../templates/open-question.md`](../templates/open-question.md)
+- [`../templates/question.md`](../templates/question.md)
 - [`../templates/verification.md`](../templates/verification.md)

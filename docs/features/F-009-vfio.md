@@ -75,7 +75,7 @@ depends: [F-006]
 
 ## 8. Open questions / ADR links
 
-- VFIO 范围/版本：[Q-0007](../open/Q-0007-vfio-scope.md)。
+- VFIO 范围/版本：[Q-0007](../questions/Q-0007-vfio-scope.md)。
 - headless 范围：[ADR-0008](../decisions/ADR-0008-headless-scope.md)。
 
 ## 9. Test plan

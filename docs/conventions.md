@@ -140,7 +140,7 @@ updated: 2026-11-10
 
 - 一个 agent 一次只负责一个 feature 文件。
 - 不要同时改 `outline.md`、`roadmap.md`、`decisions/`。
-- 需要新决策：先写 `open/Q-xxxx.md`，由维护者转成 ADR。
+- 需要新决策：先写 `questions/Q-xxxx.md`，由维护者转成 ADR。
 - 需要改已接受的 ADR：写新 ADR，不直接改旧文。
 - 文档开头写 `Context`，假设读者没读过其他文件。
 - 用链接，不复制表；一个事实只有一个家。

@@ -49,7 +49,7 @@ deciders: [maintainer]
 
 ## References
 
-- [layout.md](../layout.md)
+- [layout.md](../design/layout.md)
 - [F-004](../features/F-004-lvm-state.md)
 - [F-007](../features/F-007-zram.md)
 

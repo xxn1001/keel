@@ -47,5 +47,5 @@ ESP 是单点：FAT 无校验，可能被写坏/清空。
 ## References
 
 - [F-012](../features/F-012-rescue.md)
-- [Q-0004](../open/Q-0004-rescue-usb.md)
+- [Q-0004](../questions/Q-0004-rescue-usb.md)
 - [ADR-0007](ADR-0007-no-signature.md)

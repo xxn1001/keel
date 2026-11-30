@@ -84,7 +84,7 @@ swapon -p 100 /dev/zram0
 ## 8. Open questions / ADR links
 
 - zram 决策：[ADR-0009](../decisions/ADR-0009-zram-sizes.md)。
-- generator vs 自写 unit：[Q-0005](../open/Q-0005-zram-generator.md)。
+- generator vs 自写 unit：[Q-0005](../questions/Q-0005-zram-generator.md)。
 
 ## 9. Test plan
 

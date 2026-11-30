@@ -61,8 +61,8 @@ UEFI
   -> systemd: multi-user.target + sshd + serial getty
 ```
 
-精确大小、GPT 类型、挂载选项见 [`layout.md`](layout.md)。
-initrd 的挂载顺序和 units 见 [`initrd.md`](initrd.md)。
+精确大小、GPT 类型、挂载选项见 [`layout.md`](design/layout.md)。
+initrd 的挂载顺序和 units 见 [`initrd.md`](design/initrd.md)。
 
 ## 4. initrd
 
@@ -113,7 +113,7 @@ vgchange -ay system
 ## 7. 文档地图
 
 - 决策：`decisions/ADR-*.md`（只增不改）
-- 未决：`open/Q-*.md`
+- 未决：`questions/Q-*.md`
 - 特征：`features/F-*.md`
 - 协作：`workflow.md`
 - 测试：`testing.md`

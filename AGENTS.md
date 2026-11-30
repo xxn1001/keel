@@ -30,7 +30,7 @@ Do not assume the reader has seen a previous project. Every document must be sel
 |---|---|
 | `docs/outline.md`, `docs/roadmap.md` | maintainer only |
 | `docs/decisions/ADR-*.md` | append-only; new decision = new ADR |
-| `docs/open/Q-*.md` | anyone; close only when the decision is recorded |
+| `docs/questions/Q-*.md` | anyone; close only when the decision is recorded |
 | `docs/features/F-*.md` | the feature owner or one agent |
 | `docs/layout.md`, `docs/initrd.md` | maintainer only |
 | `docs/lessons.md`, `docs/conventions.md`, `docs/workflow.md`, `docs/testing.md`, `docs/ci.md` | maintainer only |
@@ -64,7 +64,7 @@ Rules:
 - **Walking skeleton first.** Do not add a feature until the previous gate in `docs/roadmap.md` is met.
 - **One change, one boot.** Every storage/boot change must be followed by a boot test in the declared environment before the next change.
 - **Keep a known-good slot.** Never overwrite both A and B in one operation.
-- **Ask before changing an architectural decision.** If you think an ADR is wrong, write a proposal in `docs/open/`; do not silently change the design.
+- **Ask before changing an architectural decision.** If you think an ADR is wrong, write a proposal in `docs/questions/`; do not silently change the design.
 - **CI is a check, not an approval.** The maintainer decides. `ci:build` is a manual label for the expensive Buildroot build; PRs default to lint + unit.
 - **No KVM on GitHub-hosted runners.** TCG smoke is E1 only; destructive tests stay manual until a self-hosted runner exists.
 

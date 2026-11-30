@@ -122,7 +122,7 @@ system 分区 6 GiB；VG 约 1 GiB 空闲。`etc` 可 `lvextend` + `resize2fs` �
 - system VG：[ADR-0012](../decisions/ADR-0012-system-vg.md)。
 - recovery：[ADR-0014](../decisions/ADR-0014-recovery-partition.md)。
 - data：[F-015](F-015-data-partition.md)。
-- 精确尺寸：[Q-0002](../open/Q-0002-disk-sizes.md)。
+- 精确尺寸：[Q-0002](../questions/Q-0002-disk-sizes.md)。
 
 ## 9. Test plan
 
