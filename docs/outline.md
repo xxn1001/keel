@@ -20,25 +20,26 @@ keel2 是一个**自己构建的最小 Linux 系统**，目标形态是 **headle
 
 ## 2. 特征（Feat）
 
-| ID | 特征 | 状态 | 目标 | 依赖 | 文档 |
-|---|---|---|---|---|---|
-| F-001 | 最小可启动基底（Buildroot + systemd + serial） | accepted | v0.1 | — | [F-001](features/F-001-minimal-base.md) |
-| F-002 | erofs root LV + A/B | accepted | v0.1 | F-001, F-005 | [F-002](features/F-002-erofs-root.md) |
-| F-003 | 原子更新 + 自动回滚 | accepted | v0.2/v0.3 | F-002, F-005 | [F-003](features/F-003-ab-update.md) |
-| F-004 | system VG：root + `/etc` | accepted | v0.1 | F-001 | [F-004](features/F-004-lvm-state.md) |
-| F-005 | initrd（P0 脚本；P1 是否做见 Q-0011） | accepted | v0.1 | F-001, F-004, F-015 | [F-005](features/F-005-systemd-initrd.md) |
-| F-006 | headless server（有线/串口/SSH） | accepted | v0.1 | F-001 | [F-006](features/F-006-headless-server.md) |
-| F-007 | zram swap | accepted | v0.3 | F-001 | [F-007](features/F-007-zram.md) |
-| F-008 | podman 用户态 | accepted | v0.4 | F-015 | [F-008](features/F-008-podman.md) |
-| F-009 | VFIO / 设备直通 | idea | future | F-006 | [F-009](features/F-009-vfio.md) |
-| F-010 | Secure Boot + dm-verity | deferred | future | F-002, F-005 | [F-010](features/F-010-secureboot-verity.md) |
-| F-011 | 安装器（空盘 GPT/LVM/btrfs/recovery） | accepted | v0.1/v0.3 | F-001/002/004/015 | [F-011](features/F-011-installer.md) |
-| F-012 | 救援与恢复 | accepted | v0.1/v0.3 | F-002/004/015 | [F-012](features/F-012-rescue.md) |
-| F-013 | 状态与可观测性 | proposed | v0.4 | F-003 | [F-013](features/F-013-status.md) |
-| F-014 | 备份与快照 | proposed | v0.4 | F-004/015 | [F-014](features/F-014-backup.md) |
-| F-015 | data 分区：`/var` `/home` | accepted | v0.1 | F-001 | [F-015](features/F-015-data-partition.md) |
+| ID | 特征 | 状态 | 依赖 | 文档 |
+|---|---|---|---|---|
+| F-001 | 最小可启动基底（Buildroot + systemd + serial） | accepted | — | [F-001](features/F-001-minimal-base.md) |
+| F-002 | erofs root LV + A/B | accepted | F-001, F-005 | [F-002](features/F-002-erofs-root.md) |
+| F-003 | 原子更新 + 自动回滚 | accepted | F-002, F-005 | [F-003](features/F-003-ab-update.md) |
+| F-004 | system VG：root + `/etc` | accepted | F-001 | [F-004](features/F-004-lvm-state.md) |
+| F-005 | initrd（P0 脚本；P1 是否做见 Q-0011） | accepted | F-001, F-004, F-015 | [F-005](features/F-005-systemd-initrd.md) |
+| F-006 | headless server（有线/串口/SSH） | implementing | F-001 | [F-006](features/F-006-headless-server.md) |
+| F-010 | Secure Boot + dm-verity | deferred | F-002, F-005 | [F-010](features/F-010-secureboot-verity.md) |
+| F-011 | 安装器（空盘 GPT/LVM/btrfs/recovery） | accepted | F-001/002/004/015 | [F-011](features/F-011-installer.md) |
+| F-012 | 救援与恢复 | accepted | F-002/004/015 | [F-012](features/F-012-rescue.md) |
+| F-013 | 状态与可观测性 | proposed | F-003 | [F-013](features/F-013-status.md) |
+| F-014 | 备份与快照 | proposed | F-004/015 | [F-014](features/F-014-backup.md) |
+| F-015 | data 分区：`/var` `/home` | accepted | F-001 | [F-015](features/F-015-data-partition.md) |
 
-状态图例见 [`README.md`](README.md)。特征 ID 一旦分配，不重排、不复用。
+状态图例见 [`README.md`](README.md)。特征 ID 一旦分配，不重排、不复用；
+降级或删除的编号见 [`features/README.md`](features/README.md) 的墓碑表（F-007/F-008/F-009）。
+
+**这张表只回答"keel 有哪些能力"，不回答"哪个能力在哪一版"**——后者：
+计划看 [`roadmap.md`](roadmap.md)，已发布看 [`releases/`](releases)。
 
 ## 3. 磁盘布局
 
@@ -89,17 +90,7 @@ vgchange -ay system
 
 ## 5. 版本规划
 
-| 版本 | 主题 | 包含特征 | Gate |
-|---|---|---|---|
-| v0.1 | walking skeleton | F-001, F-002, F-004, F-015, F-005(P0), F-006, F-011(最小), F-012(basic) | QEMU 登录；root/etc/data 挂载正确；LVM 失败能进 recovery；连续 5 次重启 |
-| v0.2 | 引导链 | F-005(P1), F-003(手动 A/B), F-012(USB/recovery UKI) | UKI + systemd-boot；手动切槽；10 次重启 |
-| v0.3 | 安装与回滚 | F-003(自动), F-007, F-011(完整), F-012(完整) | 空盘安装；破坏 B 槽自动回 A；recovery 演练通过 |
-| v0.4 | 用户态 | F-008, F-013, F-014 | podman hello-world；状态可读；备份可恢复 |
-| v1.0 | 稳定 | 收口、长跑、文档 | 真服务器连续运行一周；断电/重启 10 次 |
-| future | 扩展 | F-009 VFIO, F-010 Secure Boot/verity, data fs zfs | 单独设计，不阻塞 v1 |
-
-版本号是计划，不是承诺。每个版本只加一层；不通过 gate 不进入下一个。
-详细 gate 和 definition of done 见 [`roadmap.md`](roadmap.md)。
+见 [`roadmap.md`](roadmap.md)。这里不再放第二张版本表——**两张表就是两次偏移的机会**。
 
 ## 6. 非目标（v1）
 

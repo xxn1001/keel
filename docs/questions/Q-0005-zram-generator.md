@@ -1,7 +1,7 @@
 ---
 id: Q-0005
 question: Use systemd-zram-generator or a small custom unit for zram?
-blocking: F-007
+blocking: v0.3 打包项（原 F-007）
 owner: TBD
 updated: 2026-11-10
 ---

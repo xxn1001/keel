@@ -74,10 +74,10 @@
 | F-003 | `keel-update stage`；切槽；破坏 B；自动回 A | E2 |
 | F-004 | `lvs`；`findmnt /etc`；`/etc` 持久；fstab 注释 | E1/E2 |
 | F-005 | P0 脚本 → P1 units；顺序不变；失败进 recovery | E1/E2 |
-| F-006 | 串口 getty；SSH；拔网线不影响启动 | E1/E2/E3 |
-| F-007 | `swapon --show` 显示 zram；内存压力测试 | E1/E2 |
-| F-008 | `podman run --rm hello-world`；重启后镜像在 | E2/E3 |
-| F-009 | future：IOMMU + `vfio-pci` + VM 直通 | E3 |
+| F-006 | 串口 getty（已过）；SSH / 拔网线（未做） | E1/E2/E3 |
+| zram（v0.3 打包） | `swapon --show` 显示 zram；内存压力测试 | E1/E2 |
+| podman（v0.4 打包） | `podman run --rm hello-world`；重启后镜像在 | E2/E3 |
+| VFIO（future 配置） | IOMMU + `vfio-pci` + VM 直通 | E3 |
 | F-010 | future：Secure Boot + verity | E3 |
 | F-011 | 空盘安装 → 首启 → 重启 | E2 |
 | F-012 | recovery fallback；五项救援演练 | E2 |

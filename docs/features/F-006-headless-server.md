@@ -1,14 +1,17 @@
 ---
 id: F-006
 title: Headless server
-status: accepted
-target: v0.1
+status: implementing
+target: v0.1/v0.3
 owner: TBD
-updated: 2026-11-10
+updated: 2026-11-30
 depends: [F-001]
 ---
 
 # F-006 Headless server
+
+> 现状：v0.1 只做到**串口 getty**。`systemd-networkd` 配置、`sshd`、`admin` 用户
+> 都还没做，所以 A-008（SSH）一直 untested。其余部分顺延到 v0.3。
 
 ## 1. Why
 
