@@ -1,6 +1,6 @@
 # 文档与代码约定
 
-> 状态：accepted | 更新：2026-11-10
+> 状态：accepted | 更新：2026-11-30
 > 这份文件定义“怎么写”，不定义“写什么”。所有 agent 必须先读。
 > 分支/PR 见 [`workflow.md`](workflow.md)，测试见 [`testing.md`](testing.md)，CI 见 [`ci.md`](ci.md)。
 

@@ -1,6 +1,6 @@
 # 决策记录（ADR）
 
-> 状态：living index | 更新：2026-11-14
+> 状态：living index | 更新：2026-11-30
 > 已接受的 ADR **不改正文**；新决定写新 ADR，旧的标 `Superseded by ADR-xxxx`。
 
 ## 索引
