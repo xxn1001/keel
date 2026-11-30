@@ -28,11 +28,13 @@ Do not assume the reader has seen a previous project. Every document must be sel
 
 | File | Who may edit |
 |---|---|
-| `docs/outline.md`, `docs/roadmap.md` | maintainer only |
+| `docs/outline.md`, `docs/roadmap.md`, `docs/now.md` | maintainer only |
 | `docs/decisions/ADR-*.md` | append-only; new decision = new ADR |
 | `docs/questions/Q-*.md` | anyone; close only when the decision is recorded |
 | `docs/features/F-*.md` | the feature owner or one agent |
-| `docs/layout.md`, `docs/initrd.md` | maintainer only |
+| `docs/design/*.md` | maintainer only |
+| `docs/releases/v*/` | frozen once released; only errata may be appended |
+| `docs/audit/*.md`, `docs/evidence/*.md` | append-only |
 | `docs/lessons.md`, `docs/conventions.md`, `docs/workflow.md`, `docs/testing.md`, `docs/ci.md` | maintainer only |
 | `docs/verification.md` | the person/agent who ran the test |
 

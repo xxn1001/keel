@@ -25,17 +25,20 @@
 
 ### 2.1 框架
 
-- C：**cmocka**。
-- Rust：`cargo test`（如果以后用）。
-- Python：`pytest`。
-- 目录：`tests/unit/`，按 `src/` 模块镜像。
+**shell 加 fixture，没有别的。** 这里写的是现状：
 
-C 测试的构建方式：
+| 层 | 形态 | 入口 |
+|---|---|---|
+| 纯逻辑（解析、校验、布局算式） | POSIX sh + 假目录树 | `tests/<area>/run.sh` |
+| C 的风险（顺序、拒绝条件、退出码） | `keel-install --dry-run` 的计划输出比对 | `tests/installer/` |
+| 启动链 | QEMU + 串口断言 | `tools/qemu/` |
 
-- host `cc` 编译，不经过 Buildroot 交叉编译。
-- `pkg-config cmocka`；CI 装 `libcmocka-dev`。
-- 开启 `-fsanitize=address,undefined -fno-omit-frame-pointer`。
-- `gcov`/`lcov` 生成覆盖率报告。
+不引入 cmocka / pytest / Makefile 的原因：被测的 C 只有安装器，风险集中在
+"该不该做"而不是"算得对不对"，这部分用 `--dry-run` 的计划输出就能覆盖；剩下的
+必须在真内核上跑。多一套框架换不来相应收益。
+
+断言用 `tests/initrd/lib.sh` 里的 `assert_*`；需要 sysfs / 设备节点的地方用 fixture
+目录树（`tests/initrd/fixtures/`），**不 mock 被测逻辑**。
 
 ### 2.2 写什么
 
@@ -69,14 +72,14 @@ C 测试的构建方式：
 
 ### 2.4 命令
 
-目标接口（第一个 Makefile 落地时实现）：
-
 ```sh
-make test-unit
-make test-unit COVERAGE=1
+sh tests/initrd/run.sh
+sh tests/installer/run.sh
+sh tests/boot/run.sh
+sh tests/tools/run.sh
 ```
 
-CI 必须调用同一个入口，避免“本地能过、CI 不一样”。
+CI（还没有）落地时必须调用同一组脚本，避免"本地能过、CI 不一样"。
 
 ## 3. Build / config 测试
 
@@ -110,22 +113,22 @@ make build
 
 ### 4.1 Harness
 
-- 目录：`tests/integration/`。
-- Python + `pytest`。
-- QEMU x86_64 + OVMF；串口 socket/file；qcov2 磁盘。
-- 测试自己构建或使用 CI artifact；本地可用已有 `out/images/`。
+- 目录：`tools/qemu/`。
+- 现在只有一个 [`run-uki-smoke.sh`](../tools/qemu/run-uki-smoke.sh)：造 64 MiB vfat ESP、
+  放入 systemd-boot 与 UKI、用 OVMF 起 QEMU、抓串口、按预期路径断言。
+- v0.2 的 M6 会把它拆成 `run-qemu.py`（驱动）+ `mk-esp.sh` / `mk-payload.sh` /
+  `mk-disk.sh`（介质构造），见 [`releases/v0.2/design.md`](releases/v0.2/design.md)。
 - 每个测试保存：串口日志、`journalctl -b`、`findmnt`、`lvs`、`bootctl list`。
 
-### 4.2 标记
+### 4.2 分层
 
-```python
-@pytest.mark.smoke        # boot/login/mounts
-@pytest.mark.slow         # update/rollback/install
-@pytest.mark.destructive  # bad slot/bad VG/wipe ESP
-@pytest.mark.requires_kvm # needs E2
-```
+没有 pytest 标记；分层靠"在哪里跑、会不会破坏东西"：
 
-默认 `pytest -m smoke`；完整用 `pytest -m "slow or destructive"`。
+| 层 | 怎么区分 | 什么时候跑 |
+|---|---|---|
+| smoke | 只启动、只看挂载和登录 | 每次改启动链或存储 |
+| destructive | 会写坏槽、清 ESP、改分区表 | 手动，或 E2 上 |
+| 需要 KVM | 看 `-accel kvm` 是否可用 | 有 KVM 时；TCG 下超时放宽 |
 
 ### 4.3 场景
 
