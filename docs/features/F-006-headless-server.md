@@ -68,7 +68,8 @@ v1 的目标是服务器：有线网络、串口/SSH 管理、无桌面。
 
 ## 7. Acceptance criteria
 
-- [ ] 串口登录成功。
+- [x] 串口登录成功。v0.1 已验证，见
+  [`evidence/2026-11-29-v01-acceptance.md`](../evidence/2026-11-29-v01-acceptance.md)。
 - [ ] `ssh admin@host` 成功。
 - [ ] `networkctl status` 有地址/路由/DNS。
 - [ ] 拔网线启动不 emergency。

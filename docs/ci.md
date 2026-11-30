@@ -1,7 +1,10 @@
 # CI 设计（GitHub Actions）
 
-> 状态：accepted | 更新：2026-11-10
-> 当前阶段：GitHub-hosted runner，无常驻服务器，无 KVM。
+> 状态：**计划**（2026-11-30）| 仓库目前没有任何 `.github/workflows/`。
+> 下面描述的是落地后的形态，不是现状。
+>
+> 在那之前，等价的手工步骤是：`tools/check-ascii.sh`、`tools/check-links.sh`、
+> `sh tests/*/run.sh`、`tools/build.sh`。CI 落地时必须调用同一组命令，而不是另写一套。
 > 测试分层见 [`testing.md`](testing.md)。
 
 ## 1. 目标
@@ -95,11 +98,13 @@ build -> smoke -> upload artifact
 build -> smoke -> upload release artifact -> release notes
 ```
 
-Release 资产：
+Release 资产（与 `out/images/manifest.txt` 覆盖的一致）：
 
-- `rootfs.erofs`、`recovery.erofs`、`recovery.cpio`
+- `rootfs.erofs`、`rootfs.cpio`
+- `recovery.erofs`、`recovery.cpio`
 - `keel-a.efi` / `keel-b.efi`
 - `initrd.cpio`
+- `keel-install`
 - `manifest.txt`（每个产物的 sha256 与字节数）
 - 测试日志
 

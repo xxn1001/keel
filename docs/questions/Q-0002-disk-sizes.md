@@ -1,7 +1,7 @@
 ---
 id: Q-0002
 question: What are the exact partition/LV sizes for the target disk?
-blocking: F-011 / v0.3
+blocking: F-011 / v0.2
 owner: TBD
 updated: 2026-11-14
 ---
