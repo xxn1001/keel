@@ -47,7 +47,7 @@ root 是只读 erofs；`/etc` 必须可写（machine-id、ssh host key、network
 
 ## References
 
-- [layout.md](../layout.md)
+- [layout.md](../design/layout.md)
 - [F-004](../features/F-004-lvm-state.md)
 - [ADR-0004](ADR-0004-initrd-mount-order.md)
 

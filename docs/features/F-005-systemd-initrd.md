@@ -49,7 +49,7 @@ P0 用最小脚本把 LVM/root/etc/data 的顺序跑通；P1 翻译成 systemd u
 | `lvm-activate.service` | `vgchange -ay system` |
 | `sysroot.mount`、`sysroot-etc.mount` 等 | P1 units |
 
-详细 unit 表和顺序见 [`../initrd.md`](../initrd.md)。
+详细 unit 表和顺序见 [`../initrd.md`](../design/initrd.md)。
 
 ## 5. Design
 
@@ -68,7 +68,7 @@ P0 用最小脚本把 LVM/root/etc/data 的顺序跑通；P1 翻译成 systemd u
 - `sysroot-var.mount`/`sysroot-home.mount`：data btrfs，`subvol=var|home`。
 - `sysroot-boot.mount`：ESP。
 - `initrd.target` + `systemd-switch-root.service`。
-- `keel-recovery.service` 由关键 unit 的 `OnFailure=` 触发；实现见 [Q-0009](../open/Q-0009-recovery-fallback.md)。
+- `keel-recovery.service` 由关键 unit 的 `OnFailure=` 触发；实现见 [Q-0009](../questions/Q-0009-recovery-fallback.md)。
 
 ## 6. Failure modes / recovery
 
@@ -92,8 +92,8 @@ P0 用最小脚本把 LVM/root/etc/data 的顺序跑通；P1 翻译成 systemd u
 ## 8. Open questions / ADR links
 
 - initrd 挂载顺序：[ADR-0004](../decisions/ADR-0004-initrd-mount-order.md)、[ADR-0012](../decisions/ADR-0012-system-vg.md)。
-- recovery fallback：[ADR-0014](../decisions/ADR-0014-recovery-partition.md)、[Q-0009](../open/Q-0009-recovery-fallback.md)。
-- Buildroot LVM units：[Q-0003](../open/Q-0003-buildroot-components.md)。
+- recovery fallback：[ADR-0014](../decisions/ADR-0014-recovery-partition.md)、[Q-0009](../questions/Q-0009-recovery-fallback.md)。
+- Buildroot LVM units：[Q-0003](../questions/Q-0003-buildroot-components.md)。
 
 ## 9. Test plan
 

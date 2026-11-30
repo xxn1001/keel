@@ -48,6 +48,6 @@ systemd-boot 只读 FAT（ESP/XBOOTLDR），不能读 erofs/ext4。
 
 ## References
 
-- [layout.md](../layout.md)
+- [layout.md](../design/layout.md)
 - [F-002](../features/F-002-erofs-root.md)
 - [F-003](../features/F-003-ab-update.md)

@@ -141,7 +141,7 @@ LVM 说明：
 - `systemctl --failed` 为空。
 
 **不**把 `network-online.target` 放进去：DHCP 慢/网线没插不应触发回滚。
-决定见 [Q-0013](../open/Q-0013-bless-point.md) 的 Resolution。
+决定见 [Q-0013](../questions/Q-0013-bless-point.md) 的 Resolution。
 
 ## 6. Failure modes / recovery
 

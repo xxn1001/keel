@@ -49,5 +49,5 @@ pool 里再放 swap LV 会增加 LVM 管理面和空间占用。
 ## References
 
 - [F-007](../features/F-007-zram.md)
-- [layout.md](../layout.md)
-- [Q-0002](../open/Q-0002-disk-sizes.md)
+- [layout.md](../design/layout.md)
+- [Q-0002](../questions/Q-0002-disk-sizes.md)

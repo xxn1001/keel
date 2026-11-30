@@ -33,7 +33,7 @@ data (btrfs)
   - 80% 告警；90% 拒绝大写入/更新。
   - 定期 `btrfs scrub`。
   - 备份用 `btrfs send` 到 USB/另一块盘；本地快照不算备份。
-- zfs 不在 v1；保留 [Q-0008](../open/Q-0008-data-fs.md) 评估。
+- zfs 不在 v1；保留 [Q-0008](../questions/Q-0008-data-fs.md) 评估。
 
 ## Consequences
 
@@ -61,7 +61,7 @@ data (btrfs)
 
 ## References
 
-- [layout.md](../layout.md)
+- [layout.md](../design/layout.md)
 - [F-015](../features/F-015-data-partition.md)
-- [Q-0008](../open/Q-0008-data-fs.md)
+- [Q-0008](../questions/Q-0008-data-fs.md)
 - [ADR-0012](ADR-0012-system-vg.md)

@@ -130,6 +130,6 @@ keel.fail=esp     ESP 挂载失败
 
 - [ADR-0006](ADR-0006-update-rollback.md)：boot counting + bless 的总体方案
 - [ADR-0014](ADR-0014-recovery-partition.md)：recovery 分区与 initrd fallback
-- [design-v01-skeleton.md](../design-v01-skeleton.md)：W-1/W-2 的验收项
-- [initrd.md](../initrd.md)：超时与注入的实现位置
+- [design-v01-skeleton.md](../releases/v0.1/design.md)：W-1/W-2 的验收项
+- [initrd.md](../design/initrd.md)：超时与注入的实现位置
 - systemd-boot 文档：Boot Counting 一节

@@ -77,7 +77,7 @@ v0.4 先做 **rootful + host network**，把复杂度压到最低；rootless 后
 
 ## 8. Open questions / ADR links
 
-- rootful vs rootless、网络模式：[Q-0001](../open/Q-0001-podman-mode.md)。
+- rootful vs rootless、网络模式：[Q-0001](../questions/Q-0001-podman-mode.md)。
 - 存储/`/var` 尺寸：F-015、Q-0008。
 
 ## 9. Test plan

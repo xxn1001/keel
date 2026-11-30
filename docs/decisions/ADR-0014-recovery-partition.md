@@ -67,7 +67,7 @@ keel.recovery=1
 ## References
 
 - [F-012](../features/F-012-rescue.md)
-- [initrd.md](../initrd.md)
+- [initrd.md](../design/initrd.md)
 - [ADR-0011](ADR-0011-rescue-media.md)
 - [ADR-0012](ADR-0012-system-vg.md)
 
@@ -87,4 +87,4 @@ keel.recovery=1
 另外，上面 Decision 里 recovery UKI 的 cmdline 带了 `root=PARTLABEL=recovery`。
 P0 的 `root=` 白名单（Q-0012）实现后这个值会被判为非法，打印一条 `keel: error:` 之后
 仍然进 recovery——去处对，但日志误导。实际实现时 cmdline 只保留 `keel.recovery=1` 和
-`keel.mode=rescue`，不写 `root=`，理由见 [initrd.md](../initrd.md) §6。
+`keel.mode=rescue`，不写 `root=`，理由见 [initrd.md](../design/initrd.md) §6。

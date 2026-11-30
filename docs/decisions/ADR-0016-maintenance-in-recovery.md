@@ -126,10 +126,10 @@ QEMU 的第二块盘），挂在 `/mnt/usb`，`keel-install --source /mnt/usb`�
 - [ADR-0014](ADR-0014-recovery-partition.md) recovery 分区（职责由本文扩展，结论不变）
 - [ADR-0015](ADR-0015-boot-failure-contract.md) boot counting 与 ESP 写入
 - [ADR-0006](ADR-0006-update-rollback.md) 更新与回滚
-- [Q-0010](../open/Q-0010-image-build-harness.md) 安装器即测试装置
+- [Q-0010](../questions/Q-0010-image-build-harness.md) 安装器即测试装置
 - [F-003](../features/F-003-ab-update.md) / [F-011](../features/F-011-installer.md) /
   [F-012](../features/F-012-rescue.md)
-- [initrd.md](../initrd.md) §6.1 `keel.mode=`
+- [initrd.md](../design/initrd.md) §6.1 `keel.mode=`
 
 ## Note (2026-11-24)：把"写盘工具"读成"维护工具"
 

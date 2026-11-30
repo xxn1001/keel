@@ -16,7 +16,7 @@ W-1 实测两个事实：
 - `/dev/disk/by-partlabel/*` 是 **udev** 建的，P0 busybox initrd 里这个目录不存在；
 - `mount -o PARTLABEL=data` 也不行，busybox mount 没有 libblkid 支持。
 
-而 [initrd.md](../initrd.md) 通篇用的是 `/dev/disk/by-partlabel/data` 和
+而 [initrd.md](../design/initrd.md) 通篇用的是 `/dev/disk/by-partlabel/data` 和
 `/dev/disk/by-partlabel/esp`，等于偷偷假设了 udev 存在。W-1/W-2 的 spike 里改用
 `/dev/vda1..vda4` 绕过，这在真机上直接失效：NVMe 是 `nvme0n1p1`，SATA 是 `sda1`，
 eMMC 是 `mmcblk0p1`。
@@ -88,7 +88,7 @@ v0.1 的 P0 initrd 产品化之前。开工前要确认 6.12 内核的 `uevent` 
 ## Resolution (2026-11-22)
 
 选 B：扫 sysfs 建链接，`blkid` 只做兜底。规则写进
-[initrd.md §3.1](../initrd.md#31-设备发现)。
+[initrd.md §3.1](../design/initrd.md#31-设备发现)。
 
 - `board/common/initrd/lib/discover.sh`：锚定 `PARTNAME=system` 所在盘，只在该盘上
   解析 `recovery`/`data`/`esp`；歧义返回 3，缺标签返回成功但留空。

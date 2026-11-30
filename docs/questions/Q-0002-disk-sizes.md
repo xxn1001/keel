@@ -12,7 +12,7 @@ updated: 2026-11-14
 
 目标盘容量未定；安装器需要参数化。
 
-当前默认值就是 [layout.md](../layout.md) 里的表，来源是
+当前默认值就是 [layout.md](../design/layout.md) 里的表，来源是
 [ADR-0012](../decisions/ADR-0012-system-vg.md) 和
 [ADR-0013](../decisions/ADR-0013-data-partition.md)：
 

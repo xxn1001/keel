@@ -78,7 +78,7 @@ depends: []
 
 ## 8. Open questions / ADR links
 
-- Buildroot LTS 版本、systemd-boot/ukify 是否打包：见 [Q-0003](../open/Q-0003-buildroot-components.md)。
+- Buildroot LTS 版本、systemd-boot/ukify 是否打包：见 [Q-0003](../questions/Q-0003-buildroot-components.md)。
 - Buildroot 选型：[ADR-0010](../decisions/ADR-0010-buildroot.md)。
 
 ## 9. Test plan

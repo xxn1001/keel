@@ -74,8 +74,8 @@ GPT 固定 4 个分区：
 
 ## References
 
-- [layout.md](../layout.md)
-- [initrd.md](../initrd.md)
+- [layout.md](../design/layout.md)
+- [initrd.md](../design/initrd.md)
 - [F-002](../features/F-002-erofs-root.md)
 - [F-004](../features/F-004-lvm-state.md)
 - [ADR-0013](ADR-0013-data-partition.md)

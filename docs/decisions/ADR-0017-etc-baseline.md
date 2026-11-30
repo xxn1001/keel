@@ -99,4 +99,4 @@ v0.1 **不实现合并**，只把基线的位置和格式定下来；实现属�
 - [ADR-0002](ADR-0002-lvm-state.md) / [ADR-0003](ADR-0003-etc-volume.md) `/etc` 独立 LV
 - [ADR-0016](ADR-0016-maintenance-in-recovery.md) 维护工具在 recovery
 - [F-004](../features/F-004-lvm-state.md) / [F-003](../features/F-003-ab-update.md)
-- [Q-0006](../open/Q-0006-etc-factory-merge.md) 合并流程
+- [Q-0006](../questions/Q-0006-etc-factory-merge.md) 合并流程

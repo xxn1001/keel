@@ -3,8 +3,8 @@
 > 状态：accepted | 更新：2026-11-26
 > 目标：在 `switch_root` 之前挂好 root、`/etc`、`/var`、`/home`、`/boot`。
 > 任何关键挂载失败：进 physical recovery，不继续半启动。
-> 超时预算与故障注入见 [ADR-0015](decisions/ADR-0015-boot-failure-contract.md)；
-> v0.1 的执行顺序见 [design-v01-skeleton.md](design-v01-skeleton.md)。
+> 超时预算与故障注入见 [ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)；
+> v0.1 的执行顺序见 [design-v01-skeleton.md](../releases/v0.1/design.md)。
 
 ## 1. 目标
 
@@ -23,7 +23,7 @@
 | 阶段 | 形态 | 状态 |
 |---|---|---|
 | P0 | 一个最小脚本 | v0.1 的实现 |
-| P1 | systemd units | **待评估，非承诺**：见 [Q-0011](open/Q-0011-initrd-p1.md) |
+| P1 | systemd units | **待评估，非承诺**：见 [Q-0011](../questions/Q-0011-initrd-p1.md) |
 
 原来的路线是"P0 临时、P1 最终形态"。现在改成：P0 至少用到 v0.3，
 P1 是否值得做单独评估。原因见 Q-0011（主要是挂死时的可诊断性）。
@@ -82,7 +82,7 @@ P0 是一个顺序脚本，只做挂载和失败判定。代码位置：
 keel: discover: disk=vda system=vda3 recovery=vda2 data=vda4 esp=vda1
 ```
 
-缺失的标签留空。决定记录在 [Q-0012](open/Q-0012-initrd-device-discovery.md)。
+缺失的标签留空。决定记录在 [Q-0012](../questions/Q-0012-initrd-device-discovery.md)。
 
 ### 3.2 退出码与日志
 
@@ -108,8 +108,8 @@ keel: error: <message>
 
 ## 4. P1：systemd units
 
-> **本节是草案，不是 v0.1 承诺。** P1 是否做，见 [Q-0011](open/Q-0011-initrd-p1.md)；
-> 如果做，失败触发方式见 [Q-0009](open/Q-0009-recovery-fallback.md)。
+> **本节是草案，不是 v0.1 承诺。** P1 是否做，见 [Q-0011](../questions/Q-0011-initrd-p1.md)；
+> 如果做，失败触发方式见 [Q-0009](../questions/Q-0009-recovery-fallback.md)。
 
 | unit | 作用 | 关键排序 |
 |---|---|---|
@@ -172,7 +172,7 @@ lvm-activate.service
 
 `systemd-bless-boot` 要写 ESP 才能把条目标成 good。ESP 坏掉时，
 一次完全成功的启动也会被 boot counting 记成失败。见
-[ADR-0015](decisions/ADR-0015-boot-failure-contract.md)。
+[ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)。
 
 因此：
 
@@ -185,7 +185,7 @@ lvm-activate.service
 - `keel-boot-repair.service` 在 `sysinit.target` 读取 boot-ok；标记存在且 ESP 可写时，
   把记录槽的 counted UKI（如 `keel-a+9-1.efi`）还原成 `keel-a+10.efi`。
 - 这一段**不在 initrd 里**，是正常运行时的 systemd 服务；决定见
-  [Q-0013](open/Q-0013-bless-point.md) 的 Resolution。
+  [Q-0013](../questions/Q-0013-bless-point.md) 的 Resolution。
 
 ESP 挂不上时 initrd 仍然继续启动，因为 ESP 故障不应该把一个还能跑的机器降级成救援模式。
 
@@ -208,7 +208,7 @@ ESP 挂不上时 initrd 仍然继续启动，因为 ESP 故障不应该把一个
 
 原则：**只有 `root=` 非法才允许改变启动路径；`keel.*` 非法一律降级为"忽略 + 警告"。**
 
-理由：[ADR-0015](decisions/ADR-0015-boot-failure-contract.md) 的 `keel.fail=` 和
+理由：[ADR-0015](../decisions/ADR-0015-boot-failure-contract.md) 的 `keel.fail=` 和
 `keel.timeout=` 是会写进 UKI cmdline 的，一次残留就会被当成正常配置执行。
 
 ## 6. recovery
@@ -230,11 +230,11 @@ keel.mode=rescue
   `util-linux`（`blkid`、`sfdisk`、`partx`）、`mount`、`dmesg`。V4b 起还带
   `bootctl` 和 `systemd-bootx64.efi`。
 - recovery 是 known-good，不随 A/B 更新自动更新；ESP recovery UKI + USB 仍保留。
-- 详见 [F-012](features/F-012-rescue.md) / [ADR-0014](decisions/ADR-0014-recovery-partition.md)。
+- 详见 [F-012](../features/F-012-rescue.md) / [ADR-0014](../decisions/ADR-0014-recovery-partition.md)。
 
 ### 6.1 维护模式（`keel.mode=`）
 
-recovery 树同时是安装介质和更新执行环境（[ADR-0016](decisions/ADR-0016-maintenance-in-recovery.md)）。
+recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions/ADR-0016-maintenance-in-recovery.md)）。
 进去以后干什么，由 cmdline 决定：
 
 | `keel.mode=` | 打包形态 | 启动条件 | 行为 |
@@ -341,7 +341,7 @@ root=/dev/system/root_a ro rootfstype=erofs console=tty0 console=ttyS0,115200 sy
 - P1 有 systemd-udevd；仍然建议保留 `vgmknodes` 作为兜底。
 - LV 名用下划线，避免 `/dev/mapper` 的 `--` 转义。
 - **分区路径**（`/dev/disk/by-partlabel/*`）在无 udev 时不存在，`PARTLABEL=` 挂载选项
-  busybox 也不支持。分区怎么找见 §3.1 和 [Q-0012](open/Q-0012-initrd-device-discovery.md)。
+  busybox 也不支持。分区怎么找见 §3.1 和 [Q-0012](../questions/Q-0012-initrd-device-discovery.md)。
 
 ## 9. fstab 策略
 
@@ -369,7 +369,7 @@ root=/dev/system/root_a ro rootfstype=erofs console=tty0 console=ttyS0,115200 sy
 
 ## 11. 待定
 
-- P1 是否值得做：见 [Q-0011](open/Q-0011-initrd-p1.md)。
-- 若做 P1，`keel-recovery.service` 的 unit 写法：见 [Q-0009](open/Q-0009-recovery-fallback.md)。
-- 镜像怎么造、测试装置怎么起：见 [Q-0010](open/Q-0010-image-build-harness.md)。
-- recovery 更新策略：见 [F-012](features/F-012-rescue.md)。
+- P1 是否值得做：见 [Q-0011](../questions/Q-0011-initrd-p1.md)。
+- 若做 P1，`keel-recovery.service` 的 unit 写法：见 [Q-0009](../questions/Q-0009-recovery-fallback.md)。
+- 镜像怎么造、测试装置怎么起：见 [Q-0010](../questions/Q-0010-image-build-harness.md)。
+- recovery 更新策略：见 [F-012](../features/F-012-rescue.md)。

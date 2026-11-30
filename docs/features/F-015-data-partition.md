@@ -104,7 +104,7 @@ rw,noatime,compress=zstd:3,subvol=home
 ## 8. Open questions / ADR links
 
 - data 决策：[ADR-0013](../decisions/ADR-0013-data-partition.md)。
-- btrfs vs zfs：[Q-0008](../open/Q-0008-data-fs.md)。
+- btrfs vs zfs：[Q-0008](../questions/Q-0008-data-fs.md)。
 - recovery：[F-012](F-012-rescue.md)。
 
 ## 9. Test plan
