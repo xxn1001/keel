@@ -56,10 +56,10 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 | M2 | FHS 调整 | 见 §6；安装器建目标目录 | M1 |
 | M3 | 声明式尺寸 | `board/common/install-defaults.mk` + `build.local` 覆盖 + CLI 参数 + 容量校验 | M1 |
 | M4 | 手动安装 | `keel-install --list`；文档写"进 recovery shell 怎么判断装哪块盘" | M3 |
-| M5a | 更新器：写非活动 LV | `keel-update write`：校验载荷、写 root LV、写 UKI | M1 |
+| M6 | `tools/` 充实 | `tools/lib/{log,wait,qemu}.sh`、`tools/qemu/{run-qemu.py,mk-esp.sh,mk-payload.sh,mk-disk.sh}` | M1 |
+| M5a | 更新器：写非活动 LV | `keel-update write`：校验载荷、写 root LV、写 UKI | M1, M6 |
 | M5b | 更新器：切槽与 bless | oneshot 切换、成功判定、失败计数；ESP recovery UKI 入口（[ADR-0016](../../decisions/ADR-0016-maintenance-in-recovery.md) §3.1） | M5a |
 | M5c | 更新器：`/etc` 三方合并 | 按 ADR-0017 的规则表；冲突落 `/var/lib/keel/etc-conflicts/` | M5b |
-| M6 | `tools/` 充实 | `tools/lib/{log,wait,qemu}.sh`、`tools/qemu/{run-qemu.py,mk-esp.sh,mk-payload.sh,mk-disk.sh}` | — |
 | M7 | 审计 + 验收 | `docs/audit/` + `docs/evidence/` 各一份 | 全部 |
 
 顺序说明：
@@ -68,6 +68,9 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 - **M2 在 M5 之前**：`/opt`、`/srv` 从"根上不可写"变成"`/var` 下的可写目录"，
   这会改变 `/var` 的内容；更新器一旦上线，再改这个就要处理"老机器的 `/var`
   没有 `opt` 目录"。先改，后写更新器。
+- **M6 与 M2 并行，最迟在 M5a 之前**：更新器每个 PR 的验收都要造盘、起 QEMU、注入坏槽，
+  现在只有 v0.1 手搓的 `run-uki-smoke.sh`。先把 `mk-disk.sh` / `mk-payload.sh` /
+  `run-qemu.py` 做出来，M5 三个 PR 的验证成本会低一个量级，审计时也才能复现。
 - **M5 必须拆三个 PR**：写 LV 和切槽可以一起测；`/etc` 合并是唯一会删用户数据的
   代码路径，单独 review、单独用 fixture 测。
 
