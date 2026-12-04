@@ -13,7 +13,8 @@
 ## 下一步
 
 **M1 产物布局标准化**（`out/images` / `out/payload` / `out/releases/<id>`），
-之后依次 M2 FHS、M3 声明式尺寸、M4 手动安装、M5 更新器三件套、M6 tools、M7 审计+验收。
+之后依次 M2 FHS、M3 声明式尺寸、M4 手动安装、**M6 tools**、M5 更新器三件套、M7 审计+验收。
+M6 提前：更新器的验收要反复造盘、起 QEMU，先有 harness 再写更新器。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
