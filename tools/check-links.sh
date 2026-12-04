@@ -13,7 +13,6 @@ if [ ! -d "$roots" ]; then
 fi
 
 broken=0
-checked=0
 
 find "$roots" -name '*.md' -type f | sort | while IFS= read -r file; do
     dir=$(dirname "$file")

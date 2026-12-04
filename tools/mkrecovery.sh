@@ -6,8 +6,9 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 target_dir="${repo_dir}/out/target"
 work_dir="${repo_dir}/out/recovery"
 images_dir="${repo_dir}/out/images"
-erofs_image="${images_dir}/recovery.erofs"
-cpio_image="${images_dir}/recovery.cpio"
+payload_dir="${KEEL_PAYLOAD_DIR:-${repo_dir}/out/payload}"
+erofs_image="${payload_dir}/recovery.erofs"
+cpio_image="${payload_dir}/recovery.cpio"
 
 test -x "${target_dir}/bin/busybox" || {
     echo "mkrecovery: missing ${target_dir}/bin/busybox; run tools/build.sh first" >&2
@@ -60,7 +61,7 @@ mkdir -p "${work_dir}/proc" "${work_dir}/sys" "${work_dir}/dev" "${work_dir}/tmp
 mkdir -p "${work_dir}/mnt"
 mkdir -p "${work_dir}/usr/lib"
 ln -s lib "${work_dir}/lib64"
-mkdir -p "${images_dir}"
+mkdir -p "${payload_dir}"
 
 install -m 0755 "${repo_dir}/board/common/recovery/init" "${work_dir}/sbin/init"
 ln -s sbin/init "${work_dir}/init"
@@ -146,10 +147,16 @@ cpio_newc() {
     mv "${tmp}" "${output}"
 }
 
-rm -f "${erofs_image}"
+erofs_tmp="${erofs_image}.tmp.$$"
+rm -f "${erofs_tmp}"
 source_date=${SOURCE_DATE_EPOCH:-0}
-"${host_mkfs_erofs}" -T "${source_date}" \
+if ! "${host_mkfs_erofs}" -T "${source_date}" \
     -U 00000000-0000-0000-0000-000000000000 \
-    --all-root "${erofs_image}" "${work_dir}"
+    --all-root "${erofs_tmp}" "${work_dir}"; then
+    rm -f "${erofs_tmp}"
+    echo "mkrecovery: mkfs.erofs failed" >&2
+    exit 1
+fi
+mv "${erofs_tmp}" "${erofs_image}"
 cpio_newc "${work_dir}" "${cpio_image}"
 printf 'mkrecovery: %s %s\n' "${erofs_image}" "${cpio_image}"

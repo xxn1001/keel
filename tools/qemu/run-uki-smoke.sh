@@ -7,6 +7,7 @@ set -eu
 
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 images_dir="${repo_dir}/out/images"
+payload_dir="${repo_dir}/out/payload"
 work_dir="${repo_dir}/out/qemu"
 esp_image="${work_dir}/esp.img"
 empty_disk="${work_dir}/empty.raw"
@@ -47,8 +48,10 @@ find_ovmf
 for tool in qemu-system-x86_64 mkfs.vfat mmd mcopy truncate; do
     command -v "$tool" >/dev/null 2>&1 || die "missing tool: $tool"
 done
-for name in bzImage initrd.cpio keel-a.efi; do
-    test -f "${images_dir}/${name}" || die "missing ${images_dir}/${name}; run tools/build.sh"
+test -f "${images_dir}/bzImage" || \
+    die "missing ${images_dir}/bzImage; run tools/build.sh"
+for name in initrd.cpio keel-a.efi; do
+    test -f "${payload_dir}/${name}" || die "missing ${payload_dir}/${name}; run tools/build.sh"
 done
 test -f "${repo_dir}/out/target/usr/lib/systemd/boot/efi/systemd-bootx64.efi" || \
     die "missing systemd-boot; run tools/build.sh"
@@ -63,7 +66,7 @@ mmd -i "$esp_image" ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/loader
 mcopy -i "$esp_image" \
     "${repo_dir}/out/target/usr/lib/systemd/boot/efi/systemd-bootx64.efi" \
     ::/EFI/BOOT/BOOTX64.EFI
-mcopy -i "$esp_image" "${images_dir}/keel-a.efi" ::/EFI/Linux/keel-a.efi
+mcopy -i "$esp_image" "${payload_dir}/keel-a.efi" ::/EFI/Linux/keel-a.efi
 printf 'default keel-a\ntimeout 3\n' > "${work_dir}/loader.conf"
 mcopy -i "$esp_image" "${work_dir}/loader.conf" ::/loader/loader.conf
 

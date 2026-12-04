@@ -67,7 +67,8 @@ uki_main() {
     stub="${repo_dir}/out/target/usr/lib/systemd/boot/efi/linuxx64.efi.stub"
     osrel="${repo_dir}/out/target/usr/lib/os-release"
     kernel="${repo_dir}/out/images/bzImage"
-    initrd="${repo_dir}/out/images/initrd.cpio"
+    payload_dir="${KEEL_PAYLOAD_DIR:-${repo_dir}/out/payload}"
+    initrd="${payload_dir}/initrd.cpio"
     root=
     output=
 
@@ -106,11 +107,13 @@ uki_main() {
         kernel_release=${_uki_modules##*/}
         break
     done
-    export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-0}
+    export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
 
     ukify=$(uki_find_ukify)
     PATH=$(uki_host_path "$repo_dir")
     mkdir -p "$(dirname -- "$output")"
+    output_tmp="${output}.tmp.$$"
+    rm -f "$output_tmp"
 
     set -- build \
         --linux "$kernel" \
@@ -118,12 +121,17 @@ uki_main() {
         --cmdline "$(uki_cmdline "$root")" \
         --os-release "@${osrel}" \
         --stub "$stub" \
-        --output "$output"
+        --output "$output_tmp"
     if [ -n "$kernel_release" ]; then
         set -- "$@" --uname "$kernel_release"
     fi
     if ! "$ukify" "$@"; then
+        rm -f "$output_tmp"
         uki_die "ukify build failed; check its Python dependencies (python-pefile on Arch, python3-pefile on Debian/Ubuntu)"
+    fi
+    if ! mv -f "$output_tmp" "$output"; then
+        rm -f "$output_tmp"
+        uki_die "cannot move $output_tmp to $output"
     fi
 
     printf 'mkuki: %s (ukify %s)\n' "$output" "$ukify"
