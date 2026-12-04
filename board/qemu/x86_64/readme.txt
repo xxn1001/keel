@@ -10,8 +10,9 @@ Build:
 
 Run:
   qemu-system-x86_64 -accel kvm -m 2048 -display none -serial stdio -monitor none \
-    -no-reboot -kernel out/images/bzImage -initrd out/images/rootfs.cpio \
+    -no-reboot -kernel out/images/bzImage -initrd out/payload/initrd.cpio \
     -append "console=ttyS0,115200 panic=-1"
 
 Login: root, empty password. This is a test-only image; do not use it on real hardware.
-Outputs: out/images/bzImage, out/images/rootfs.cpio, out/images/rootfs.tar.
+Outputs: out/images/bzImage, out/payload/ (10 deliverable files),
+         out/releases/<id>/ (hardlinked snapshot; pass to keel-install --source).

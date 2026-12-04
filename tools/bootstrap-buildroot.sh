@@ -3,6 +3,7 @@
 set -eu
 
 repo_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
+# shellcheck disable=SC1091
 . "${repo_dir}/versions.env"
 
 : "${BUILDROOT_VERSION:?}"

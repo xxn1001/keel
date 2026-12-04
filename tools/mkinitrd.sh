@@ -5,8 +5,8 @@ set -eu
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 target_dir="${repo_dir}/out/target"
 work_dir="${repo_dir}/out/initrd"
-images_dir="${repo_dir}/out/images"
-archive="${images_dir}/initrd.cpio"
+payload_dir="${KEEL_PAYLOAD_DIR:-${repo_dir}/out/payload}"
+archive="${payload_dir}/initrd.cpio"
 
 test -x "${target_dir}/bin/busybox" || {
     echo "mkinitrd: missing ${target_dir}/bin/busybox; run tools/build.sh first" >&2
@@ -24,7 +24,7 @@ mkdir -p "${work_dir}/run/lvm" "${work_dir}/run/lock"
 mkdir -p "${work_dir}/usr"
 ln -s lib "${work_dir}/lib64"
 ln -s ../lib "${work_dir}/usr/lib"
-mkdir -p "${images_dir}"
+mkdir -p "${payload_dir}"
 
 install -m 0755 "${repo_dir}/board/common/initrd/init" "${work_dir}/init"
 install -m 0644 "${repo_dir}/board/common/initrd/lib/cmdline.sh" "${work_dir}/lib/cmdline.sh"

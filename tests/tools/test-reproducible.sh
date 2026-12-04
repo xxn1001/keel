@@ -1,5 +1,6 @@
 #!/bin/sh
-# Build the post-image artifacts twice and compare their bytes.
+# Rebuild the staged payload artifacts twice and compare their bytes.
+# Writes only under a temp directory; out/ is treated as read-only input.
 # Requires a completed build in out/; skips otherwise.
 set -eu
 
@@ -7,29 +8,15 @@ test_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH='' cd -- "$test_dir/../.." && pwd)
 images="$repo_dir/out/images"
 test_tmp="${TMPDIR:-/tmp}/keel-test-reproducible.$$"
-mkdir -p "$test_tmp"
+stage="$test_tmp/payload"
 
 if [ ! -d "$repo_dir/out/target" ] || [ ! -f "$images/bzImage" ]; then
     echo "test-reproducible: no build in out/, skipped"
     exit 0
 fi
 
-backup=
-restore() {
-    for name in $backup; do
-        [ -f "$test_tmp/orig-$name" ] || continue
-        cp "$test_tmp/orig-$name" "$images/$name"
-    done
-    rm -rf "$test_tmp"
-}
-trap restore EXIT HUP INT TERM
-
-save() {
-    name=$1
-    [ -f "$images/$name" ] || return 0
-    cp "$images/$name" "$test_tmp/orig-$name"
-    backup="$backup $name"
-}
+trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
+mkdir -p "$stage"
 
 hash() {
     sha256sum "$1" | cut -d' ' -f1
@@ -40,33 +27,35 @@ fail() {
     exit 1
 }
 
-save initrd.cpio
-save recovery.erofs
-save recovery.cpio
-
-"$repo_dir/tools/mkinitrd.sh" >/dev/null
-first=$(hash "$images/initrd.cpio")
-"$repo_dir/tools/mkinitrd.sh" >/dev/null
-second=$(hash "$images/initrd.cpio")
+KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkinitrd.sh" >/dev/null
+[ -f "$stage/initrd.cpio" ] || \
+    fail "mkinitrd.sh did not write initrd.cpio to KEEL_PAYLOAD_DIR"
+first=$(hash "$stage/initrd.cpio")
+KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkinitrd.sh" >/dev/null
+second=$(hash "$stage/initrd.cpio")
 [ "$first" = "$second" ] || \
     fail "initrd.cpio is not reproducible: $first != $second"
 
-if [ -x "$images/keel-install" ]; then
-    "$repo_dir/tools/mkrecovery.sh" >/dev/null
-    first=$(hash "$images/recovery.erofs")
-    second=$(hash "$images/recovery.cpio")
-    "$repo_dir/tools/mkrecovery.sh" >/dev/null
-    [ "$first" = "$(hash "$images/recovery.erofs")" ] || \
+if [ -f "$images/keel-install" ]; then
+    KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkrecovery.sh" >/dev/null
+    [ -f "$stage/recovery.erofs" ] || \
+        fail "mkrecovery.sh did not write recovery.erofs to KEEL_PAYLOAD_DIR"
+    [ -f "$stage/recovery.cpio" ] || \
+        fail "mkrecovery.sh did not write recovery.cpio to KEEL_PAYLOAD_DIR"
+    first=$(hash "$stage/recovery.erofs")
+    second=$(hash "$stage/recovery.cpio")
+    KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkrecovery.sh" >/dev/null
+    [ "$first" = "$(hash "$stage/recovery.erofs")" ] || \
         fail "recovery.erofs is not reproducible"
-    [ "$second" = "$(hash "$images/recovery.cpio")" ] || \
+    [ "$second" = "$(hash "$stage/recovery.cpio")" ] || \
         fail "recovery.cpio is not reproducible"
 fi
 
-if [ -f "$images/initrd.cpio" ]; then
-    "$repo_dir/tools/mkuki.sh" --root /dev/system/root_a \
-        --output "$test_tmp/a1.efi" >/dev/null
-    "$repo_dir/tools/mkuki.sh" --root /dev/system/root_a \
-        --output "$test_tmp/a2.efi" >/dev/null
+if [ -f "$stage/initrd.cpio" ]; then
+    KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkuki.sh" \
+        --root /dev/system/root_a --output "$test_tmp/a1.efi" >/dev/null
+    KEEL_PAYLOAD_DIR="$stage" "$repo_dir/tools/mkuki.sh" \
+        --root /dev/system/root_a --output "$test_tmp/a2.efi" >/dev/null
     [ "$(hash "$test_tmp/a1.efi")" = "$(hash "$test_tmp/a2.efi")" ] || \
         fail "keel-a.efi is not reproducible"
 fi
