@@ -74,25 +74,44 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 ## 5. 产物布局（M1 细节）
 
 现状：`out/images/` 里混着 Buildroot 的产物和 post-image 拼出来的东西。post-image
-失败时，半成品和成品看起来一样。按生产者分层：
+失败时，半成品和成品看起来一样。按**可变性**分三层：
 
 ```text
 out/
-  images/            Buildroot 原始产物：bzImage、rootfs.erofs、rootfs.cpio
-  payload/           我们组装的：initrd.cpio、recovery.erofs、recovery.cpio、
-                     keel-a.efi、keel-b.efi、keel-install、manifest.txt
-  releases/<id>/     可交付单元：硬链接上面两边 + manifest.txt
+  images/            Buildroot 的车间：bzImage、rootfs.erofs、keel-install
+  payload/           本轮构建的自包含交付物，10 个文件
+  releases/<id>/     payload 的不可变快照（硬链接），带 build-id
 ```
 
-`<id>` = `<YYYY-MM-DD>-<git 短 sha>`，例 `2026-12-01-18c1cf9`。
+`<id>` = `<YYYY-MM-DD>-<git 短 sha>`，例 `2026-12-04-886c091`；工作树不干净时加
+`-dirty`。日期是**构建日期**：不能用 `SOURCE_DATE_EPOCH`——`BR2_REPRODUCIBLE=y` 时它等于
+Buildroot 的发布日期 `2025.02.19`，所有 release 会撞成同一天。
 
 规则：
 
-- **`--source` 只指向 `out/releases/<id>/`**。安装器不需要知道产物来自哪一层。
-- `releases/<id>/` 内部用**硬链接**，不重复占空间；拷到 U 盘用 `cp -L` 变实文件。
-- `manifest.txt` 保持**纯校验格式**（`sha256sum -c` 直接能跑）；元数据另放 `release.txt`：
-  `build-id`（manifest 的内容哈希）、`version`、`commit`、`date`。
-  **build-id 才是身份**，日期和 sha 只是方便人看。
+- **`images/` 只放 Buildroot 写的东西。** 不再产出 `rootfs.cpio`：没有消费者、
+  未压缩、几十 MB，`BR2_TARGET_ROOTFS_CPIO` 关掉。
+- **`payload/` 自包含**：`images/` 里要交付的文件**复制**进来，不硬链接。
+  Buildroot 的 `install` 与 `ukify` 都可能原地改写目标文件（inode 不变），
+  硬链接会让上一次的 `releases/<id>` 一起变。复制约 40 MB，换一条硬规则：
+  **写进 `payload/` 的每个文件都是 tmp+rename 出来的新 inode。**
+- **`releases/<id>/` 只与 `payload/` 共享 inode**，绝不链到 `images/`。
+- **post-image 每次 `make` 都跑**（Buildroot 的 `target-post-image` 是 `.PHONY`，
+  是 `world` 的依赖），所以它必须幂等：
+  - 先在 `releases/.tmp` 里组装，最后一步改名；失败不留半成品；
+  - build-id 变了但 `<id>` 撞名（同一天、同一 commit、树脏过）时，目录名退化为
+    `<id>-<build-id>`，旧目录原样保留；
+  - 内容相同则重建出等价的目录（硬链接，不复制字节）。
+- `payload/` 的 10 个文件：`rootfs.erofs`、`bzImage`、`keel-install`（从 `images/`
+  复制），`initrd.cpio`、`recovery.erofs`、`recovery.cpio`、`keel-a.efi`、
+  `keel-b.efi`（本机构建），`manifest.txt`、`release.txt`（元数据）。
+  `keel-install` 是**复制**，不是移动——移走它会让下一次 `make` 的 post-image 失败。
+- `manifest.txt` 保持纯校验格式 `<sha256>  <bytes>  <name>`（`sha256sum -c` 直接能跑，
+  安装器也按这个格式解析）；只覆盖 8 个产物，不含 `manifest.txt` 与 `release.txt` 自己
+  （否则循环）。
+- `release.txt` 一行一个 `key=value`：`build-id=`（`sha256(manifest.txt)` 前 12 位）、
+  `version=`（`out/target/usr/lib/os-release` 的 `VERSION`）、`commit=`、`date=`（UTC）。
+- `--source` 只指向 `out/releases/<id>/`；安装器代码不改。
 - 不自动清理旧的 `releases/`；`--keep N` 留到需要时再加。
 
 不做"按日期命名目录"的原因：日期不标识内容（一天两次构建就撞名）、会无界增长、
