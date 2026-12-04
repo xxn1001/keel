@@ -12,7 +12,9 @@ target="$test_tmp/target"
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
 mkdir -p "$target/etc" "$target/usr/lib" "$target/root"
-mkdir -p "$target/srv" "$target/opt" "$target/usr/local" "$target/media"
+mkdir -p "$target/srv" "$target/opt" "$target/usr/local" "$target/media" \
+    "$target/mnt"
+printf 'stale\n' > "$target/mnt/stale"
 printf 'root:x:0:0:root:/root:/bin/sh\n' > "$target/etc/passwd"
 printf 'NAME=Buildroot\n' > "$target/usr/lib/os-release"
 printf 'machine\n' > "$target/etc/machine-id"
@@ -40,5 +42,6 @@ fi
 if [ -L "$target/mnt" ]; then
     test_fail "mnt is a symlink"
 fi
+assert_eq "" "$(find "$target/mnt" -mindepth 1 -print -quit)" "mnt is empty"
 
 test_finish test-post-build

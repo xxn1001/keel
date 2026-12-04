@@ -80,6 +80,12 @@ assert_contains "$test_out" "mkfs.btrfs -f -L data" "data mkfs"
 assert_contains "$test_out" "btrfs subvolume create /mnt/data/var" "var subvolume"
 assert_contains "$test_out" "btrfs subvolume create /mnt/data/home" "home subvolume"
 assert_contains "$test_out" \
+    'plan: mkdir -p /mnt/var/srv (mode 0755)' "var srv dir"
+assert_contains "$test_out" \
+    'plan: mkdir -p /mnt/var/opt (mode 0755)' "var opt dir"
+assert_contains "$test_out" \
+    'plan: mkdir -p /mnt/var/usrlocal (mode 0755)' "var usrlocal dir"
+assert_contains "$test_out" \
     'mkfs.vfat -F 32 -n KEELESP /dev/disk/by-partlabel/esp' "ESP mkfs"
 assert_contains "$test_out" "keel-a.efi /mnt/esp/EFI/Linux/keel-a+10.efi" \
     "ESP keel-a copy"
