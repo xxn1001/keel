@@ -113,12 +113,36 @@ make build
 
 ### 4.1 Harness
 
-- 目录：`tools/qemu/`。
-- 现在只有一个 [`run-uki-smoke.sh`](../tools/qemu/run-uki-smoke.sh)：造 64 MiB vfat ESP、
-  放入 systemd-boot 与 UKI、用 OVMF 起 QEMU、抓串口、按预期路径断言。
-- v0.2 的 M6 会把它拆成 `run-qemu.py`（驱动）+ `mk-esp.sh` / `mk-payload.sh` /
-  `mk-disk.sh`（介质构造），见 [`releases/v0.2/design.md`](releases/v0.2/design.md)。
+- 目录：`tools/qemu/`；共享函数在 `tools/lib/{log,wait,qemu}.sh`。
+- **造介质和起 QEMU 是两件事**：`mk-*.sh` 只写文件，不启动任何东西；`run-qemu.py`
+  只启动、等串口、判预期，不造盘。这样"盘对不对"和"起没起来"可以分开验证。
+- `mk-*.sh` 不挂 loop、不用 root：vfat 用 `mkfs.vfat` + `mmd`/`mcopy`（mtools）。
 - 每个测试保存：串口日志、`journalctl -b`、`findmnt`、`lvs`、`bootctl list`。
+
+| 命令 | 输入 | 产物 |
+|---|---|---|
+| `mk-disk.sh --size 64G --output FILE` | 大小 | 稀疏 raw 盘 |
+| `mk-payload.sh --source DIR --output FILE [--label KEELPAYLOAD]` | `releases/<id>/` | 装满载荷的 vfat |
+| `mk-esp.sh --output FILE --systemd-boot FILE --uki NAME=PATH [...] [--loader-conf TEXT]` | 引导文件 | vfat ESP |
+
+`run-qemu.py` 的语义：
+
+```text
+run-qemu.py --serial FILE [--expect TEXT]... [--timeout 180]
+            [--accel auto|kvm|tcg] [--memory 2048] [--machine q35]
+            [--disk FILE]... [--esp FILE] [--ovmf-code FILE --ovmf-vars FILE]
+            [--kernel FILE --initrd FILE] [--append CMDLINE] [--dry-run]
+```
+
+- `--expect` 可以给多次，**全部**出现才算成功；超时默认 180 s。
+- 退出码：`0` 全部命中；`124` 超时；`1` QEMU 起不来或缺工具；`2` 参数错误。
+- OVMF 自己找（`/usr/share/edk2/x64`、`/usr/share/edk2-ovmf/x64`、`/usr/share/OVMF`），
+  也可显式给；`--accel auto` 时 `/dev/kvm` 可写就用 kvm。
+- `--dry-run` 只打印将要执行的命令行。
+- 退出时杀**进程组**，不留孤儿 QEMU。
+
+`run-uki-smoke.sh` 是这套工具的第一个消费者：重写后只负责"造 ESP、起 QEMU、断言"，
+不再自己拼 qemu 命令行。安装/升级/回滚的场景脚本也照这个形状写。
 
 ### 4.2 分层
 
