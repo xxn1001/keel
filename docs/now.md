@@ -1,6 +1,6 @@
 # 现在
 
-> 更新：2026-11-30 | **每个 PR 都要改这一页。**
+> 更新：2026-12-04 | **每个 PR 都要改这一页。**
 
 ## 版本
 
@@ -9,12 +9,14 @@
   [`evidence/2026-11-29-v01-acceptance.md`](evidence/2026-11-29-v01-acceptance.md)。
 - **v0.2 进行中**：目标是自举——装、升、退都能在同一台机器上完成。
   范围、工作项与 gate 见 [`releases/v0.2/design.md`](releases/v0.2/design.md)。
+  **M1 已完成**：产物分 `images` / `payload` / `releases/<id>` 三层，
+  `--source` 指 `releases/<id>`（证据 [`evidence/2026-12-04-m1-artifacts.md`](evidence/2026-12-04-m1-artifacts.md)）。
 
 ## 下一步
 
-**M1 产物布局标准化**（`out/images` / `out/payload` / `out/releases/<id>`），
-之后依次 M2 FHS、M3 声明式尺寸、M4 手动安装、**M6 tools**、M5 更新器三件套、M7 审计+验收。
-M6 提前：更新器的验收要反复造盘、起 QEMU，先有 harness 再写更新器。
+**M2 FHS 调整**（`/srv`、`/opt`、`/usr/local` 指到 `/var`；`/media` 指到 `/run/media`）
+与 **M6 tools** 并行（文件集不相交），然后 M3 声明式尺寸、M4 手动安装、
+M5 更新器三件套、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的

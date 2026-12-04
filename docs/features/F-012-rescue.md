@@ -88,10 +88,11 @@ mount -t btrfs -o subvol=var /dev/disk/by-partlabel/data /mnt/var
 代码与产物：
 
 - 入口：`board/common/recovery/init`，安装为 `/sbin/init`，`/init` 指向它。
-- 组装：`tools/mkrecovery.sh`，输出 `out/images/recovery.erofs` 与
-  `out/images/recovery.cpio`，两者来自同一棵 `out/target` 树。
+- 组装：`tools/mkrecovery.sh`，输出 `out/payload/recovery.erofs` 与
+  `out/payload/recovery.cpio`，两者来自同一棵 `out/target` 树。
 - V4b 起 recovery 树含 `bootctl`、`systemd-bootx64.efi` 和 `/etc/os-release`；其余工具从 `out/target` 取。
-- `keel-install` 由 Buildroot 包装到 `out/images/`，只被 recovery 树取用，不进 system root
+- `keel-install` 由 Buildroot 装到 `out/images/`（post-image 再复制一份到
+  `out/payload/`），只被 recovery 树取用，不进 system root
   （[ADR-0018](../decisions/ADR-0018-system-root-tools.md)）。
 
 #### 为什么 recovery 里没有 udev

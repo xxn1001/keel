@@ -282,28 +282,41 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 ### 7.3 组装
 
 - `out/target` 是唯一来源；initrd 和 recovery 都直接从这棵树取文件。
-- `tools/mkinitrd.sh` 组装 `out/images/initrd.cpio`；`tools/mkrecovery.sh` 用同一棵
-  recovery 树输出 `out/images/recovery.erofs` 和 `out/images/recovery.cpio`。
+- `tools/mkinitrd.sh` 组装 `out/payload/initrd.cpio`；`tools/mkrecovery.sh` 用同一棵
+  recovery 树输出 `out/payload/recovery.erofs` 和 `out/payload/recovery.cpio`。
+  两个脚本都认 `KEEL_PAYLOAD_DIR`；测试用它把产物写到临时目录。
 - `tools/lib/collect-deps.py` 用 PATH 里的 `readelf -d` 递归收集 NEEDED 闭包；
   缺库或缺少动态加载器时非零退出。
-- `board/qemu/x86_64/post-image.sh` 调用上面两个脚本；工具和目录清单以脚本为准。
+- `board/qemu/x86_64/post-image.sh` 调用上面三个脚本，把结果装进 `out/payload`，
+  再硬链接成 `out/releases/<id>/`；工具和目录清单以脚本为准。
 - cpio 为 newc，属主 0:0：优先 `cpio --owner=0:0`，否则用 fakeroot。
 
 ### 7.4 产物与 UKI
 
-`out/images/` 的固定产物：
+产物按**可变性**分三层，契约在 [`releases/v0.2/design.md`](../releases/v0.2/design.md) §5：
+
+| 层 | 内容 | 谁写 |
+|---|---|---|
+| `out/images/` | `bzImage`、`rootfs.erofs`、`keel-install` | Buildroot |
+| `out/payload/` | 下表 10 个文件；本轮构建的自包含交付物 | post-image |
+| `out/releases/<id>/` | 同样 10 个文件的硬链接；不可变快照 | post-image |
+
+`out/payload/` 的 10 个文件：
 
 | 文件 | 用途 |
 |---|---|
-| `bzImage` | 内核，UKI 的 `.linux` |
+| `bzImage` | 内核，UKI 的 `.linux`；从 `out/images` 复制 |
 | `initrd.cpio` | P0 initrd，UKI 的 `.initrd` |
-| `rootfs.erofs` | system root 镜像 |
-| `rootfs.cpio` | Buildroot rootfs cpio，manifest 覆盖 |
+| `rootfs.erofs` | system root 镜像；从 `out/images` 复制 |
 | `recovery.erofs` | recovery 分区 |
 | `recovery.cpio` | 安装/维护时 RAM 启动 |
 | `keel-a.efi`、`keel-b.efi` | A/B UKI |
-| `keel-install` | C 安装器；只进 recovery 树 |
-| `manifest.txt` | sha256、字节数、文件名 |
+| `keel-install` | C 安装器；只进 recovery 树；从 `out/images` 复制 |
+| `manifest.txt` | 8 个产物的 sha256、字节数、文件名 |
+| `release.txt` | `build-id`、`version`、`commit`、`date` |
+
+`manifest.txt` 只覆盖 8 个产物，不含它自己和 `release.txt`（否则循环）。
+`rootfs.cpio` 不再产生：没有消费者，未压缩几十 MB。
 
 `tools/mkuki.sh` 调用宿主 `ukify build`，`--stub` 显式指向目标树里的
 `out/target/usr/lib/systemd/boot/efi/linuxx64.efi.stub`；不使用宿主自己的 stub。
