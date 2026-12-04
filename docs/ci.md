@@ -68,7 +68,7 @@ PR 默认不跑 Buildroot。维护者加 `ci:build` 标签后：
 
 1. `build` job 跑 `make bootstrap && make defconfig && make build`。
 2. `smoke` job 依赖 `build`，用 QEMU TCG 启动，检查串口登录和挂载。
-3. 上传 `out/images/`、manifest、串口日志。
+3. 上传 `out/releases/<id>/`（含 `manifest.txt` 与 `release.txt`）、串口日志。
 4. 标签用完后移除；下次 push 需要重新加。
 
 触发条件：
@@ -98,14 +98,14 @@ build -> smoke -> upload artifact
 build -> smoke -> upload release artifact -> release notes
 ```
 
-Release 资产（与 `out/images/manifest.txt` 覆盖的一致）：
+Release 资产就是 `out/releases/<id>/` 的全部内容（10 个文件）：
 
-- `rootfs.erofs`、`rootfs.cpio`
+- `rootfs.erofs`、`bzImage`、`keel-install`
 - `recovery.erofs`、`recovery.cpio`
 - `keel-a.efi` / `keel-b.efi`
 - `initrd.cpio`
-- `keel-install`
-- `manifest.txt`（每个产物的 sha256 与字节数）
+- `manifest.txt`（8 个产物的 sha256 与字节数）
+- `release.txt`（build-id、version、commit、date）
 - 测试日志
 
 v1 不做镜像签名；release 资产不带签名。

@@ -45,8 +45,8 @@ depends: []
 | `board/qemu/x86_64/linux.config`、`linux.fragment` | 内核配置与增量 |
 | `board/qemu/x86_64/rootfs-overlay/` | `/etc` 模板、units、networkd |
 | `board/qemu/x86_64/post-build.sh` | os-release、fstab、machine-id、`/usr/etc` 基线 |
-| `board/qemu/x86_64/post-image.sh` | initrd/recovery 组装、UKI、manifest |
-| `out/images/`、`out/target/` | 产物与组装源树 |
+| `board/qemu/x86_64/post-image.sh` | initrd/recovery 组装、UKI、manifest、`releases/<id>` |
+| `out/images/`、`out/payload/`、`out/releases/`、`out/target/` | Buildroot 产物、交付载荷、快照、组装源树 |
 
 ## 5. Design
 
@@ -56,7 +56,8 @@ depends: []
 - kernel 用 `BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE` + fragment；先 `localmodconfig` 再手工裁剪。
 - systemd 用 `BR2_INIT_SYSTEMD=y`；`BR2_ROOTFS_MERGED_USR=y`。
 - 串口：kernel cmdline `console=tty0 console=ttyS0,115200`。
-- 镜像组装：`tools/build.sh` 产出 `out/images/` 的固定清单；装盘由 recovery 里的
+- 镜像组装：`tools/build.sh` 先让 Buildroot 写 `out/images/`，post-image 再把交付物
+  装成 `out/payload/` 并链成 `out/releases/<id>/`；装盘由 recovery 里的
   `keel-install` 完成，不用 genimage。
 
 ## 6. Failure modes / recovery
@@ -92,3 +93,4 @@ E3：目标服务器上重复一次。
 |---|---|
 | 2026-11-10 | 初稿 |
 | 2026-11-30 | 路径对齐仓库：`configs/`、`board/qemu/x86_64/`、`out/images/` |
+| 2026-12-04 | 产物分 `images` / `payload` / `releases` 三层（M1） |

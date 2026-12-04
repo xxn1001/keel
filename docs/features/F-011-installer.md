@@ -61,7 +61,7 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 |---|---|
 | `/sbin/keel-install` | 入口；住在 recovery 树里；**C 二进制**，源码 `src/installer/main.c`，shell 只做测试装置的胶水 |
 | `--disk /dev/vdX` | 目标盘 |
-| `--source <dir>` | 载荷目录（U 盘挂载点或任意目录）。**只认目录，不认传输方式** |
+| `--source <dir>` | 载荷目录（U 盘挂载点或任意目录）。**只认目录，不认传输方式**；构建产物里就是 `out/releases/<id>/` |
 | `--dry-run` | 打印计划，不动盘；允许对普通文件跑（测试用），真实运行只接受块设备 |
 | `--force` | 覆盖已有分区表和非激活 VG；激活 VG 必须先 `vgchange -an` |
 | `--timeout <sec>` | 每步等待的上限，默认 60；没有无限循环 |
