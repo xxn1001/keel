@@ -9,9 +9,7 @@ Build:
   make -C out
 
 Run:
-  qemu-system-x86_64 -accel kvm -m 2048 -display none -serial stdio -monitor none \
-    -no-reboot -kernel out/images/bzImage -initrd out/payload/initrd.cpio \
-    -append "console=ttyS0,115200 panic=-1"
+  sh tools/qemu/run-uki-smoke.sh
 
 Login: root, empty password. This is a test-only image; do not use it on real hardware.
 Outputs: out/images/bzImage, out/payload/ (10 deliverable files),

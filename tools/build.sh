@@ -180,7 +180,7 @@ keel_build_main() {
 
     make -C out BR2_JLEVEL="$jobs"
 
-    printf 'keel: build done, jobs=%s, images in out/images/\n' "$jobs"
+    printf 'keel: build done, jobs=%s, images in out/images/, payload in out/payload/, releases in out/releases/<id>/\n' "$jobs"
 }
 
 # Run only when executed, not when sourced. A POSIX dot script can use
