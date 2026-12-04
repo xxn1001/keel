@@ -66,6 +66,9 @@ done
 [ -n "$source_dir" ] || bad_usage "missing --source"
 [ -n "$output" ] || bad_usage "missing --output"
 [ -n "$label" ] || bad_usage "empty --label"
+if [ "${#label}" -gt 11 ]; then
+    bad_usage "label too long (max 11): $label"
+fi
 [ -d "$source_dir" ] || bad_usage "source is not a directory: $source_dir"
 
 for name in manifest.txt rootfs.erofs recovery.erofs keel-a.efi keel-b.efi; do
@@ -80,19 +83,30 @@ if [ -e "$output" ] || [ -L "$output" ]; then
     fi
 fi
 
-for tool in truncate mkfs.vfat mcopy; do
+for tool in truncate mkfs.vfat mcopy cp mktemp; do
     command -v "$tool" >/dev/null 2>&1 || log_die "missing tool: $tool"
 done
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/keel-mk-payload.XXXXXX")
-trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
+tmp_img="${output}.tmp.$$"
+cleanup() {
+    rm -rf "$tmp_dir"
+    rm -f "$tmp_img"
+}
+trap cleanup EXIT HUP INT TERM
 
-find -L "$source_dir" -mindepth 1 -maxdepth 1 -type f \
-    -exec cp -L {} "$tmp_dir"/ \;
+for file in "$source_dir"/*; do
+    [ -f "$file" ] || continue
+    cp -L -- "$file" "$tmp_dir/" || log_die "cannot copy $file"
+done
 
-truncate -s 2G "$output"
-mkfs.vfat -F 32 -n "$label" "$output" >/dev/null
-find "$tmp_dir" -mindepth 1 -maxdepth 1 -type f \
-    -exec mcopy -i "$output" {} ::/ \;
-
+truncate -s 2G "$tmp_img" || log_die "cannot create $tmp_img"
+mkfs.vfat -F 32 -n "$label" "$tmp_img" >/dev/null || \
+    log_die "cannot create vfat image $tmp_img"
+for file in "$tmp_dir"/*; do
+    [ -f "$file" ] || continue
+    mcopy -i "$tmp_img" "$file" ::/ || \
+        log_die "cannot add ${file##*/} to $tmp_img"
+done
+mv -f "$tmp_img" "$output"
 log_info "$output"

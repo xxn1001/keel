@@ -73,5 +73,6 @@ if [ -e "$output" ] || [ -L "$output" ]; then
     fi
 fi
 
-truncate -s "$size" "$output"
+command -v truncate >/dev/null 2>&1 || log_die "missing tool: truncate"
+truncate -s "$size" "$output" || log_die "cannot create $output"
 log_info "$output $size"

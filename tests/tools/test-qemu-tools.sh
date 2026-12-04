@@ -66,6 +66,15 @@ assert_status 0 "$status" "mk-disk --force"
 assert_eq "67108864" "$(stat -c %s "$test_tmp/existing.raw")" \
     "mk-disk --force size"
 
+mkdir -p "$test_tmp/bin-no-truncate"
+ln -sf "$(command -v dirname)" "$test_tmp/bin-no-truncate/dirname"
+run env PATH="$test_tmp/bin-no-truncate" /bin/sh "$qemu_dir/mk-disk.sh" \
+    --size 64M --output "$test_tmp/no-truncate.raw"
+assert_status 1 "$status" "mk-disk missing truncate"
+assert_contains "$(cat "$test_tmp/err")" "missing tool: truncate" \
+    "mk-disk missing-tool message"
+assert_not_exists "$test_tmp/no-truncate.raw" "mk-disk missing-tool residue"
+
 # mk-payload copies every top-level regular file, including hardlinks.
 payload_src="$test_tmp/payload-src"
 mkdir -p "$payload_src"
@@ -88,6 +97,20 @@ done
 
 run sh "$qemu_dir/mk-payload.sh" --source "$payload_src" --output "$payload"
 assert_status 2 "$status" "mk-payload existing output without --force"
+
+# A name mcopy cannot store must fail, not report a partial payload.
+payload_bad='bad:name'
+printf 'x\n' > "$payload_src/$payload_bad"
+run sh "$qemu_dir/mk-payload.sh" --source "$payload_src" \
+    --output "$test_tmp/bad-payload.img"
+assert_status 1 "$status" "mk-payload mcopy failure"
+assert_not_exists "$test_tmp/bad-payload.img" "mk-payload failure residue"
+rm -f "$payload_src/$payload_bad"
+
+run sh "$qemu_dir/mk-payload.sh" --source "$payload_src" \
+    --output "$test_tmp/bad-label.img" --label TOOLONGLABEL
+assert_status 2 "$status" "mk-payload rejects an over-long label"
+assert_not_exists "$test_tmp/bad-label.img" "bad-label residue"
 
 # mk-esp installs systemd-boot, the UKI, and the default loader.conf.
 boot_bin="$test_tmp/systemd-boot.efi"
@@ -122,6 +145,27 @@ run sh "$qemu_dir/mk-esp.sh" --output "$test_tmp/bad-name.img" \
     --systemd-boot "$boot_bin" --uki "bad/name=$uki"
 assert_status 2 "$status" "mk-esp rejects a UKI name with a slash"
 
+esp_force="$test_tmp/esp-force.img"
+run sh "$qemu_dir/mk-esp.sh" --output "$esp_force" \
+    --systemd-boot "$boot_bin" --uki "keel-a.efi=$uki"
+assert_status 0 "$status" "mk-esp force fixture"
+force_hash=$(sha256sum "$esp_force" | cut -d' ' -f1)
+truncate -s 65M "$test_tmp/big-uki.efi"
+run sh "$qemu_dir/mk-esp.sh" --output "$esp_force" --force \
+    --systemd-boot "$boot_bin" --uki "keel-a.efi=$test_tmp/big-uki.efi"
+assert_status 1 "$status" "mk-esp oversized UKI failure"
+assert_eq "$force_hash" "$(sha256sum "$esp_force" | cut -d' ' -f1)" \
+    "mk-esp failure preserves the old image"
+assert_contains "$(mdir -b -i "$esp_force" ::/EFI/Linux)" "keel-a.efi" \
+    "mk-esp old UKI survives"
+rm -f "$test_tmp/big-uki.efi"
+
+esp_long=$(python3 -c 'print("c" * 300 + ".efi")')
+run sh "$qemu_dir/mk-esp.sh" --output "$test_tmp/long-name.img" \
+    --systemd-boot "$boot_bin" --uki "$esp_long=$uki"
+assert_status 2 "$status" "mk-esp rejects an over-long UKI name"
+assert_not_exists "$test_tmp/long-name.img" "long-name residue"
+
 # run-qemu.py --dry-run prints the command and touches nothing.
 serial="$test_tmp/serial.log"
 disk_one="$test_tmp/disk-one.raw"
@@ -133,7 +177,8 @@ ovmf_vars="$test_tmp/OVMF_VARS.fd"
 
 run python3 "$qemu_dir/run-qemu.py" --serial "$serial" --esp "$esp" \
     --disk "$disk_one" --disk "$disk_two" \
-    --ovmf-code "$ovmf_code" --ovmf-vars "$ovmf_vars" --dry-run
+    --ovmf-code "$ovmf_code" --ovmf-vars "$ovmf_vars" \
+    --expect test --dry-run
 assert_status 0 "$status" "run-qemu.py --dry-run with an ESP"
 dry_run=$(cat "$test_tmp/out")
 assert_contains "$dry_run" "-serial" "dry-run serial option"
@@ -146,7 +191,8 @@ assert_not_exists "$serial" "dry-run must not create the serial file"
 # A disk-only boot uses OVMF and pflash; both drives must appear.
 run python3 "$qemu_dir/run-qemu.py" --serial "$serial" \
     --disk "$disk_one" --disk "$disk_two" \
-    --ovmf-code "$ovmf_code" --ovmf-vars "$ovmf_vars" --dry-run
+    --ovmf-code "$ovmf_code" --ovmf-vars "$ovmf_vars" \
+    --expect test --dry-run
 assert_status 0 "$status" "run-qemu.py --dry-run disk-only"
 disk_only=$(cat "$test_tmp/out")
 pflash_count=$(printf '%s\n' "$disk_only" | grep -o 'if=pflash' | wc -l)
@@ -157,7 +203,7 @@ assert_contains "$disk_only" "$disk_one" "disk-only dry-run first disk"
 assert_contains "$disk_only" "$disk_two" "disk-only dry-run second disk"
 
 run python3 "$qemu_dir/run-qemu.py" --serial "$serial" \
-    --disk "$disk_one" --dry-run
+    --disk "$disk_one" --expect test --dry-run
 case "$status" in
     0)
         assert_contains "$(cat "$test_tmp/out")" "if=pflash" \
@@ -171,8 +217,19 @@ case "$status" in
 esac
 
 run python3 "$qemu_dir/run-qemu.py" --serial "$serial" \
-    --disk "$disk_one" --ovmf-code "$ovmf_code" --dry-run
+    --disk "$disk_one" --ovmf-code "$ovmf_code" \
+    --expect test --dry-run
 assert_status 2 "$status" "run-qemu.py requires both OVMF files"
+
+run python3 "$qemu_dir/run-qemu.py" --serial "$serial" \
+    --disk "$disk_one" --ovmf-code "$ovmf_code" \
+    --ovmf-vars "$ovmf_vars" --timeout 1
+assert_status 2 "$status" "run-qemu.py requires an expectation"
+
+run python3 "$qemu_dir/run-qemu.py" --serial "$serial" \
+    --disk "$disk_one" --ovmf-code "$ovmf_code" \
+    --ovmf-vars "$ovmf_vars" --expect test --timeout nan
+assert_status 2 "$status" "run-qemu.py rejects a non-finite timeout"
 
 # Shared helpers: log format, polling, accelerator, and OVMF overrides.
 # shellcheck source=/dev/null

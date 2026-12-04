@@ -63,6 +63,9 @@ while [ "$#" -gt 0 ]; do
                     bad_usage "bad UKI name (simple file name expected): $uki_name"
                     ;;
             esac
+            if [ "${#uki_name}" -gt 255 ]; then
+                bad_usage "UKI name too long (max 255): $uki_name"
+            fi
             [ -n "$uki_path" ] || bad_usage "empty UKI path: $uki"
             [ -f "$uki_path" ] || bad_usage "UKI is not a file: $uki_path"
             ukis="${ukis}${uki_name}=${uki_path}
@@ -107,27 +110,38 @@ if [ "$loader_conf_set" -eq 0 ]; then
 timeout 3'
 fi
 
-for tool in truncate mkfs.vfat mmd mcopy; do
+for tool in truncate mkfs.vfat mmd mcopy mktemp; do
     command -v "$tool" >/dev/null 2>&1 || log_die "missing tool: $tool"
 done
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/keel-mk-esp.XXXXXX")
-trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
+tmp_img="${output}.tmp.$$"
+cleanup() {
+    rm -rf "$tmp_dir"
+    rm -f "$tmp_img"
+}
+trap cleanup EXIT HUP INT TERM
 
 printf '%s' "$ukis" > "$tmp_dir/ukis"
 printf '%s\n' "$loader_conf" > "$tmp_dir/loader.conf"
 
-truncate -s 64M "$output"
-mkfs.vfat -F 32 -n KEELESP "$output" >/dev/null
-mmd -i "$output" ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/loader
-mcopy -i "$output" "$systemd_boot" ::/EFI/BOOT/BOOTX64.EFI
+truncate -s 64M "$tmp_img" || log_die "cannot create $tmp_img"
+mkfs.vfat -F 32 -n KEELESP "$tmp_img" >/dev/null || \
+    log_die "cannot create vfat image $tmp_img"
+mmd -i "$tmp_img" ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/loader || \
+    log_die "cannot create ESP directories"
+mcopy -i "$tmp_img" "$systemd_boot" ::/EFI/BOOT/BOOTX64.EFI || \
+    log_die "cannot add systemd-boot"
 
 while IFS= read -r entry; do
     [ -n "$entry" ] || continue
     uki_name=${entry%%=*}
     uki_path=${entry#*=}
-    mcopy -i "$output" "$uki_path" "::/EFI/Linux/$uki_name"
+    mcopy -i "$tmp_img" "$uki_path" "::/EFI/Linux/$uki_name" || \
+        log_die "cannot add UKI $uki_name"
 done < "$tmp_dir/ukis"
 
-mcopy -i "$output" "$tmp_dir/loader.conf" ::/loader/loader.conf
+mcopy -i "$tmp_img" "$tmp_dir/loader.conf" ::/loader/loader.conf || \
+    log_die "cannot add loader.conf"
+mv -f "$tmp_img" "$output"
 log_info "$output"

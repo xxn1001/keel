@@ -6,6 +6,7 @@ disk images. Use mk-disk.sh, mk-payload.sh, and mk-esp.sh for that.
 """
 
 import argparse
+import math
 import os
 import re
 import shlex
@@ -188,8 +189,10 @@ def main(argv=None):
         parser.error("--ovmf-code and --ovmf-vars must be given together")
     if not args.kernel and not args.esp and not args.disk:
         parser.error("at least one of --kernel, --esp, or --disk is required")
-    if args.timeout < 0:
-        parser.error("--timeout must be non-negative")
+    if not args.expect:
+        parser.error("at least one --expect is required")
+    if not math.isfinite(args.timeout) or args.timeout < 0:
+        parser.error("--timeout must be a finite non-negative number")
     if args.memory < 1:
         parser.error("--memory must be positive")
     try:

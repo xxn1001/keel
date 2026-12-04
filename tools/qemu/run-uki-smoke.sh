@@ -11,6 +11,7 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 # shellcheck source=/dev/null
 . "$repo_dir/tools/lib/qemu.sh"
 log_init run-uki-smoke
+command -v python3 >/dev/null 2>&1 || log_die "missing tool: python3"
 
 images_dir="${repo_dir}/out/images"
 payload_dir="${repo_dir}/out/payload"
@@ -53,6 +54,7 @@ python3 "${repo_dir}/tools/qemu/run-qemu.py" --serial "$serial_log" \
     --esp "$esp_image" \
     --disk "$empty_disk" \
     --ovmf-code "$QEMU_OVMF_CODE" \
-    --ovmf-vars "$QEMU_OVMF_VARS"
+    --ovmf-vars "$QEMU_OVMF_VARS" || \
+    log_die "serial expectations failed; see $serial_log and $serial_log.qemu.log"
 
 log_info "ok (accel=auto, log=${serial_log})"
