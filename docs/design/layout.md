@@ -21,6 +21,10 @@
 | 3 | `system` | 6 GiB | Linux LVM (`8e00`) | LVM PV | — | `vg system` |
 | 4 | `data` | 剩余 | Linux filesystem (`8300`) | btrfs | `/var` `/home` | 共享 data |
 
+表里是**默认值**。唯一来源是 `board/common/install-defaults.mk`：构建时用
+`build.local` 覆盖，安装时用 `keel-install --*-size` 覆盖，见
+[`releases/v0.2/design.md`](../releases/v0.2/design.md) §7。
+
 标签固定：`esp`、`recovery`、`system`、`data`。
 `root=` 用 LVM 标准路径，不用 `PARTLABEL`；data 用 `PARTLABEL=data`。
 
@@ -34,7 +38,7 @@
 
 规则：
 
-- 全部 **thick LV**，不用 thin。
+- 全部 **thick LV**，不用 thin。尺寸同样来自 `install-defaults.mk`（§7）。
 - VG 约 6 GiB：root 4 GiB + etc 1 GiB + 约 1 GiB 空闲（16%）。
 - LV 名用下划线：`root_a`、`root_b`、`etc`。不要用 `root-a`，LVM 在 `/dev/mapper` 里会把 `-` 转义成 `--`。
 - `/etc` 可在线 `lvextend` + `resize2fs`；root erofs 不能 resize，扩容=重建 LV 镜像。

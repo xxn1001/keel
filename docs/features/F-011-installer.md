@@ -65,7 +65,20 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | `--dry-run` | 打印计划，不动盘；允许对普通文件跑（测试用），真实运行只接受块设备 |
 | `--force` | 覆盖已有分区表和非激活 VG；激活 VG 必须先 `vgchange -an` |
 | `--timeout <sec>` | 每步等待的上限，默认 60；没有无限循环 |
+| `--esp-size` / `--recovery-size` / `--system-size` / `--root-size` / `--etc-size` | 覆盖分区与 LV 尺寸（MiB 整数）。默认值只在 `board/common/install-defaults.mk` 里写一次，构建时可用 `build.local` 改；见 [`releases/v0.2/design.md`](../releases/v0.2/design.md) §7 |
 | `bootctl` | 写 NVRAM 与引导条目；recovery 树没有 `efibootmgr` |
+
+退出码：
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功 |
+| 2 | 参数或输入不合法：尺寸装不下、`--source` 缺文件或镜像无效、manifest 不符、未知参数 |
+| 3 | 目标盘不可用：不是整块块设备、已挂载、逻辑扇区不是 512、分区表或 VG 状态不允许 |
+| 124 | 某一步超时（`--timeout`） |
+| 1 | 其他外部命令失败 |
+
+「盘太小」属于尺寸校验，返回 2（v0.1 时是 3）。
 
 ## 5. Design
 
@@ -187,3 +200,4 @@ E2：空盘（qcow2）安装 → 首启 → 重启；E3：目标服务器（保�
 | 2026-11-29 | 审计：`--force` 覆盖非激活 VG；拒绝整盘以外的设备；校验载荷镜像和 manifest |
 | 2026-11-30 | 补 v0.2 手动安装；步骤对齐 `src/installer/main.c` 的拒绝条件和等待路径 |
 | 2026-11-30 | NVRAM 验收改用 `bootctl`/OVMF；recovery 树没有 `efibootmgr` |
+| 2026-12-05 | 尺寸声明化：`install-defaults.mk` + `build.local` + `--*-size`；退出码表；盘太小从 3 改为 2 |

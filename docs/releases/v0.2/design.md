@@ -178,10 +178,17 @@ Buildroot 的 `BR2_VERSION_EPOCH`（当前是 `1792683600`，2026-10-22），所
 
 校验（全部在写盘之前，失败 exit 2；`--dry-run` 走同一套）：
 
-- 每个值 ≥ 1 MiB 的整数；
+- 每个值 ≥ 1 MiB 的整数，且 `MB * 2048` 不得溢出——`-D` 传进来一个负数会变成
+  `ULLONG_MAX`，必须在这里挡住；
 - `2 * KEEL_ROOT_MB + KEEL_ETC_MB <= KEEL_SYSTEM_MB`（A/B 和 etc 要装得进 VG）；
-- `ESP + RECOVERY + SYSTEM + DATA_MIN <= 磁盘容量`（GPT 头 1 MiB，全表 1 MiB 对齐）；
+- `2 + ESP + RECOVERY + SYSTEM + DATA_MIN <= 磁盘容量`：那个 `2` 是 **1 MiB 主 GPT +
+  1 MiB 备份 GPT**。少了它，`DATA_MIN` 在边界上实际只剩 1023 MiB，`--dry-run` 的表
+  也和 `sfdisk` 对不上（实测 64 GiB 盘：表里 data 57342 MiB，`sfdisk` 也是 57342；
+  9217 MiB 拒、9218 MiB 过）；
 - data 拿剩下的全部空间。原来写死的 8 GiB 下限由这条推导，不再单独存在。
+
+尺寸校验失败一律 exit 2（包括「盘太小」），安装器的完整退出码见
+[`features/F-011`](../../features/F-011-installer.md) §4。
 
 `--dry-run` 打印最终布局表：每段的起点与大小、每个 LV 的大小。尺寸只影响安装，
 不影响已经装好的机器。

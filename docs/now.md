@@ -15,11 +15,13 @@
   `/mnt` 保留为目录（证据 [`evidence/2026-12-04-m2-fhs.md`](evidence/2026-12-04-m2-fhs.md)）。
   **M6 已完成**：`tools/qemu/` 的介质构造与 QEMU 驱动可复用，`run-uki-smoke.sh` 重写其上
   （证据 [`evidence/2026-12-04-m6-harness.md`](evidence/2026-12-04-m6-harness.md)）。
+  **M3 已完成**：六个体积参数一处声明、`build.local` 与 `--*-size` 两级覆盖，
+  校验在写盘之前（证据 [`evidence/2026-12-05-m3-sizes.md`](evidence/2026-12-05-m3-sizes.md)）。
 
 ## 下一步
 
-**M3 声明式尺寸**（`board/common/install-defaults.mk` + `build.local` + CLI + 容量校验），
-随后 M4 手动安装、M5 更新器三件套、M7 审计+验收。
+**M4 手动安装**（`keel-install --list`）与 **M5a 更新器：写非活动 LV** 并行，
+随后 M5b 切槽、M5c `/etc` 合并、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
