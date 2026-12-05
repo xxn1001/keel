@@ -147,7 +147,46 @@ Buildroot 的 `BR2_VERSION_EPOCH`（当前是 `1792683600`，2026-10-22），所
   但要在文档里写明，免得被当成 bug 报；
 - recovery 分区**不改**，保持原样。
 
-## 7. 风险
+## 7. 尺寸参数（M3 细节）
+
+现在尺寸是 C 里的字面量：`sfdisk_script` 写死扇区数，`lvcreate -L` 写死 GiB。M3 把它们
+变成**一处声明、两级覆盖**：
+
+| 变量 | 默认 | 单位 | 含义 |
+|---|---|---|---|
+| `KEEL_ESP_MB` | 1024 | MiB | `esp` 分区 |
+| `KEEL_RECOVERY_MB` | 1024 | MiB | `recovery` 分区 |
+| `KEEL_SYSTEM_MB` | 6144 | MiB | `system` 分区（LVM PV） |
+| `KEEL_ROOT_MB` | 2048 | MiB | 每个 root LV，A/B **同尺寸** |
+| `KEEL_ETC_MB` | 1024 | MiB | `etc` LV |
+| `KEEL_DATA_MIN_MB` | 1024 | MiB | data 的下限；不够就拒绝安装 |
+
+声明在 `board/common/install-defaults.mk`，由 `external.mk` 引入；`keel-install.mk`
+把它们变成 `-DKEEL_DEFAULT_<X>_MB` 放进 CFLAGS。C 里只留 `#ifndef` 兜底，这样宿主上
+直接 `cc` 编单测不需要这套 make 变量。
+
+覆盖顺序：
+
+1. `install-defaults.mk` 的默认值；
+2. `build.local` 里的同名变量，`tools/build.sh` 原样传给 `make`；
+3. 运行时的 CLI：`--esp-size`、`--recovery-size`、`--system-size`、`--root-size`、
+   `--etc-size`（MiB，正整数）。
+
+**Buildroot 不会因为 CFLAGS 变了就重编**。`tools/build.sh` 把最终值写进
+`out/.keel-sizes`，与上次不同就删掉 `out/build/keel-install-*/.stamp_built`，让主
+`make` 重编这一个包。没有这一步，改了 `build.local` 会静默用回旧二进制。
+
+校验（全部在写盘之前，失败 exit 2；`--dry-run` 走同一套）：
+
+- 每个值 ≥ 1 MiB 的整数；
+- `2 * KEEL_ROOT_MB + KEEL_ETC_MB <= KEEL_SYSTEM_MB`（A/B 和 etc 要装得进 VG）；
+- `ESP + RECOVERY + SYSTEM + DATA_MIN <= 磁盘容量`（GPT 头 1 MiB，全表 1 MiB 对齐）；
+- data 拿剩下的全部空间。原来写死的 8 GiB 下限由这条推导，不再单独存在。
+
+`--dry-run` 打印最终布局表：每段的起点与大小、每个 LV 的大小。尺寸只影响安装，
+不影响已经装好的机器。
+
+## 8. 风险
 
 | 风险 | 对策 |
 |---|---|
@@ -157,7 +196,7 @@ Buildroot 的 `BR2_VERSION_EPOCH`（当前是 `1792683600`，2026-10-22），所
 | 真机硬件差异一次性爆发 | gate 第 6 条要求 U 盘装一次，不把差异全留到 v0.3 |
 | 更新器把"半写"当成功 | 写 LV 后校验镜像 magic；UKI 最后写（ADR-0006 的顺序） |
 
-## 8. 不在本文
+## 9. 不在本文
 
 - 启动链与 initrd 的行为契约：[`design/initrd.md`](../../design/initrd.md)
 - 磁盘布局：[`design/layout.md`](../../design/layout.md)
