@@ -382,7 +382,7 @@ static int check_disk(struct ctx *ctx)
     }
     {
         unsigned long long disk_mib = ctx->disk_size / MIB;
-        unsigned long long need = 1 + ctx->esp_mb + ctx->recovery_mb +
+        unsigned long long need = 2 + ctx->esp_mb + ctx->recovery_mb +
                                   ctx->system_mb + ctx->data_min_mb;
 
         if (disk_mib < need) {
@@ -458,7 +458,7 @@ static int check_sizes(const struct ctx *ctx)
                                    ctx->etc_mb, ctx->data_min_mb };
     size_t i;
     for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
-        if (sizes[i] < 1) {
+        if (sizes[i] < 1 || sizes[i] > ULLONG_MAX / SECTORS_PER_MIB) {
             keel_err("invalid %s size: %llu MiB", names[i], sizes[i]);
             return 2;
         }
@@ -485,7 +485,7 @@ static void print_layout(const struct ctx *ctx)
     keel_log("layout: system start=%llu size=%llu (MiB)", system_start,
              ctx->system_mb);
     keel_log("layout: data start=%llu size=%llu (MiB)", data_start,
-             disk_mib - data_start);
+             disk_mib - data_start - 1);
     keel_log("layout: lvs root_a=%llu root_b=%llu etc=%llu (MiB)",
              ctx->root_mb, ctx->root_mb, ctx->etc_mb);
 }

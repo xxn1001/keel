@@ -12,6 +12,21 @@ keel_size_default() {
     awk -v name="$_keel_size_name" \
         '$1 == name && $2 == "?=" { print $3; exit }' "$_keel_mkfile"
 }
+# keel_validate_sizes <esp> <recovery> <system> <root> <etc> <data_min>
+keel_validate_sizes() {
+    for _keel_pair in "ESP:$1" "RECOVERY:$2" "SYSTEM:$3" "ROOT:$4" \
+        "ETC:$5" "DATA_MIN:$6"; do
+        _keel_name=${_keel_pair%%:*}
+        _keel_value=${_keel_pair#*:}
+        case "$_keel_value" in
+            ''|0|0*|*[!0-9]*)
+                echo "keel: KEEL_${_keel_name}_MB must be a positive decimal integer: $_keel_value" >&2
+                return 1
+                ;;
+        esac
+    done
+}
+
 # keel_sync_sizes <out_dir> <esp> <recovery> <system> <root> <etc> <data_min>
 # Record the final size values. Rebuild keel-install only when they change.
 keel_sync_sizes() {
@@ -39,7 +54,7 @@ keel_sync_sizes() {
         rm -f "$_keel_sync_tmp"
         return 1
     fi
-    rm -f "$_keel_sync_out"/build/keel-install-*/.stamp_built
+    rm -f "$_keel_sync_out"/build/keel-install-*/.stamp_built || return 1
     return 0
 }
 
@@ -191,6 +206,9 @@ keel_build_main() {
     root_mb=${KEEL_ROOT_MB:-$(keel_size_default "$defaults_mk" KEEL_ROOT_MB)}
     etc_mb=${KEEL_ETC_MB:-$(keel_size_default "$defaults_mk" KEEL_ETC_MB)}
     data_min_mb=${KEEL_DATA_MIN_MB:-$(keel_size_default "$defaults_mk" KEEL_DATA_MIN_MB)}
+
+    keel_validate_sizes "$esp_mb" "$recovery_mb" "$system_mb" "$root_mb" \
+        "$etc_mb" "$data_min_mb" || return 1
 
     size_vars="KEEL_ESP_MB=$esp_mb KEEL_RECOVERY_MB=$recovery_mb KEEL_SYSTEM_MB=$system_mb KEEL_ROOT_MB=$root_mb KEEL_ETC_MB=$etc_mb KEEL_DATA_MIN_MB=$data_min_mb"
 
