@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "defaults.h"
 #include "installer.h"
 
 #include <keel/fs.h>
@@ -17,7 +18,7 @@
 
 #define GIB (1024ULL * 1024ULL * 1024ULL)
 #define MIB (1024ULL * 1024ULL)
-#define DISK_MIN (8ULL * GIB)
+#define SECTORS_PER_MIB 2048ULL
 #define DISK_WARN (32ULL * GIB)
 
 enum {
@@ -49,13 +50,27 @@ static const char *const part_labels[] = {
     "/dev/disk/by-partlabel/data",
 };
 
-static const char sfdisk_script[] =
-    "label: gpt\n"
-    "unit: sectors\n"
-    "start=2048, size=2097152, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name=\"esp\"\n"
-    "start=2099200, size=2097152, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"recovery\"\n"
-    "start=4196352, size=12582912, type=E6D6D379-F507-44C2-A23C-238F2A3DF928, name=\"system\"\n"
-    "start=16779264, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"data\"\n";
+static void build_sfdisk_script(const struct ctx *ctx, char *out,
+                                size_t out_len)
+{
+    unsigned long long esp_start = SECTORS_PER_MIB;
+    unsigned long long esp_size = ctx->esp_mb * SECTORS_PER_MIB;
+    unsigned long long recovery_start = esp_start + esp_size;
+    unsigned long long recovery_size = ctx->recovery_mb * SECTORS_PER_MIB;
+    unsigned long long system_start = recovery_start + recovery_size;
+    unsigned long long system_size = ctx->system_mb * SECTORS_PER_MIB;
+    unsigned long long data_start = system_start + system_size;
+
+    snprintf(out, out_len,
+             "label: gpt\n"
+             "unit: sectors\n"
+             "start=%llu, size=%llu, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name=\"esp\"\n"
+             "start=%llu, size=%llu, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"recovery\"\n"
+             "start=%llu, size=%llu, type=E6D6D379-F507-44C2-A23C-238F2A3DF928, name=\"system\"\n"
+             "start=%llu, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"data\"\n",
+             esp_start, esp_size, recovery_start, recovery_size, system_start,
+             system_size, data_start);
+}
 
 static void usage(FILE *out)
 {
@@ -69,7 +84,12 @@ static void usage(FILE *out)
             "  --dry-run print the full plan; a regular file is accepted "
             "for planning\n"
             "  --force   overwrite an existing partition table\n"
-            "  --timeout seconds to wait for a device (default 60)\n",
+            "  --timeout seconds to wait for a device (default 60)\n"
+            "  --esp-size <mib>      ESP partition size\n"
+            "  --recovery-size <mib> recovery partition size\n"
+            "  --system-size <mib>   system partition (LVM PV) size\n"
+            "  --root-size <mib>     each root LV size; A/B share it\n"
+            "  --etc-size <mib>      etc LV size\n",
             keel_progname());
 }
 
@@ -360,17 +380,19 @@ static int check_disk(struct ctx *ctx)
         keel_err("unsupported logical sector size %u; need 512", sector);
         return 3;
     }
-    if (ctx->disk_size < DISK_MIN) {
-        keel_err("disk too small: %s has %llu bytes, need 8 GiB",
-                 ctx->disk, ctx->disk_size);
-        return 3;
+    {
+        unsigned long long disk_mib = ctx->disk_size / MIB;
+        unsigned long long need = 1 + ctx->esp_mb + ctx->recovery_mb +
+                                  ctx->system_mb + ctx->data_min_mb;
+
+        if (disk_mib < need) {
+            keel_err("disk too small: %s has %llu MiB, need %llu MiB",
+                     ctx->disk, disk_mib, need);
+            return 2;
+        }
     }
     if (ctx->disk_size < DISK_WARN)
         keel_err("warn: disk is smaller than 32 GiB; data will be small");
-    if (ctx->disk_size <= 8ULL * GIB + MIB) {
-        keel_err("disk has no room for the data partition");
-        return 3;
-    }
     table = keel_path_has_partition_table(ctx->disk);
     if (table < 0) {
         keel_err("cannot read %s: %s", ctx->disk, strerror(errno));
@@ -427,15 +449,61 @@ static int check_disk(struct ctx *ctx)
     return 0;
 }
 
+static int check_sizes(const struct ctx *ctx)
+{
+    const char *names[] = { "esp", "recovery", "system", "root", "etc",
+                            "data minimum" };
+    unsigned long long sizes[] = { ctx->esp_mb, ctx->recovery_mb,
+                                   ctx->system_mb, ctx->root_mb,
+                                   ctx->etc_mb, ctx->data_min_mb };
+    size_t i;
+    for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        if (sizes[i] < 1) {
+            keel_err("invalid %s size: %llu MiB", names[i], sizes[i]);
+            return 2;
+        }
+    }
+    if (2 * ctx->root_mb + ctx->etc_mb > ctx->system_mb) {
+        keel_err("system %llu MiB cannot hold 2*%llu + %llu MiB",
+                 ctx->system_mb, ctx->root_mb, ctx->etc_mb);
+        return 2;
+    }
+    return 0;
+}
+static void print_layout(const struct ctx *ctx)
+{
+    unsigned long long esp_start = 1;
+    unsigned long long recovery_start = esp_start + ctx->esp_mb;
+    unsigned long long system_start = recovery_start + ctx->recovery_mb;
+    unsigned long long data_start = system_start + ctx->system_mb;
+    unsigned long long disk_mib = ctx->disk_size / MIB;
+
+    keel_log("layout: esp start=%llu size=%llu (MiB)", esp_start,
+             ctx->esp_mb);
+    keel_log("layout: recovery start=%llu size=%llu (MiB)", recovery_start,
+             ctx->recovery_mb);
+    keel_log("layout: system start=%llu size=%llu (MiB)", system_start,
+             ctx->system_mb);
+    keel_log("layout: data start=%llu size=%llu (MiB)", data_start,
+             disk_mib - data_start);
+    keel_log("layout: lvs root_a=%llu root_b=%llu etc=%llu (MiB)",
+             ctx->root_mb, ctx->root_mb, ctx->etc_mb);
+}
+
 static int step_validate(struct ctx *ctx)
 {
-    int rc = check_source(ctx);
+    int rc = check_sizes(ctx);
 
+    if (rc != 0)
+        return rc;
+    rc = check_source(ctx);
     if (rc != 0)
         return rc;
     rc = check_disk(ctx);
     if (rc != 0)
         return rc;
+    if (ctx->dry_run)
+        print_layout(ctx);
     keel_log("disk=%s source=%s size=%llu force=%d timeout=%u", ctx->disk,
              ctx->source, ctx->disk_size, ctx->force, ctx->timeout);
     if (ctx->dry_run)
@@ -446,19 +514,21 @@ static int step_validate(struct ctx *ctx)
 
 static int step_partition(struct ctx *ctx)
 {
+    char script[1024];
     char *wipefs[] = { "wipefs", "-a", (char *)ctx->disk, NULL };
     char *sfdisk[] = { "sfdisk", "--no-tell-kernel", (char *)ctx->disk, NULL };
     char *partx_drop[] = { "partx", "-d", (char *)ctx->disk, NULL };
     char *partx[] = { "partx", "-a", (char *)ctx->disk, NULL };
     int rc;
 
+    build_sfdisk_script(ctx, script, sizeof(script));
     rc = exec_argv(ctx, wipefs);
     if (rc != 0)
         return rc;
     if (ctx->dry_run)
         keel_log("plan: gpt types: esp=EF00 recovery=8300 system=8E00 "
                  "data=8300");
-    rc = exec_input(ctx, sfdisk, sfdisk_script);
+    rc = exec_input(ctx, sfdisk, script);
     if (rc != 0)
         return rc;
     /*
@@ -537,6 +607,8 @@ static int step_discover(struct ctx *ctx)
 
 static int step_lvm(struct ctx *ctx)
 {
+    char root_size[32];
+    char etc_size[32];
     char *wipe_system[] = { "wipefs", "-a",
                             "/dev/disk/by-partlabel/system", NULL };
     char *pvcreate[] = { "pvcreate", "--yes", "--force",
@@ -544,11 +616,11 @@ static int step_lvm(struct ctx *ctx)
     char *vgcreate[] = { "vgcreate", "system",
                          "/dev/disk/by-partlabel/system", NULL };
     char *root_a[] = { "lvcreate", "--yes", "--name", "root_a",
-                       "--size", "2G", "system", NULL };
+                       "-L", root_size, "system", NULL };
     char *root_b[] = { "lvcreate", "--yes", "--name", "root_b",
-                       "--size", "2G", "system", NULL };
+                       "-L", root_size, "system", NULL };
     char *etc[] = { "lvcreate", "--yes", "--name", "etc",
-                    "--size", "1G", "system", NULL };
+                    "-L", etc_size, "system", NULL };
     char *nodes[] = { "vgmknodes", "system", NULL };
     char *paths[] = { "/dev/system/root_a", "/dev/system/root_b",
                       "/dev/system/etc" };
@@ -557,6 +629,8 @@ static int step_lvm(struct ctx *ctx)
     size_t i;
     int rc;
 
+    snprintf(root_size, sizeof(root_size), "%lluM", ctx->root_mb);
+    snprintf(etc_size, sizeof(etc_size), "%lluM", ctx->etc_mb);
     for (i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
         rc = exec_argv(ctx, commands[i]);
         if (rc != 0)
@@ -837,6 +911,34 @@ static const struct step steps[] = {
     { "finish", step_finish },
 };
 
+static int invalid_mib(const char *flag, const char *text)
+{
+    keel_err("invalid --%s: %s", flag, text);
+    return -1;
+}
+
+static int parse_mib(const char *flag, const char *text,
+                     unsigned long long *value)
+{
+    unsigned long long parsed;
+    const char *p;
+    char *end;
+
+    if (*text == '\0')
+        return invalid_mib(flag, text);
+    for (p = text; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9')
+            return invalid_mib(flag, text);
+    }
+    errno = 0;
+    parsed = strtoull(text, &end, 10);
+    if (errno != 0 || *end != '\0' || parsed < 1 ||
+        parsed > ULLONG_MAX / SECTORS_PER_MIB)
+        return invalid_mib(flag, text);
+    *value = parsed;
+    return 0;
+}
+
 static int parse_timeout(const char *text, unsigned *timeout)
 {
     char *end;
@@ -859,6 +961,11 @@ int main(int argc, char **argv)
         { "dry-run", no_argument, NULL, 'n' },
         { "force", no_argument, NULL, 'f' },
         { "timeout", required_argument, NULL, 't' },
+        { "esp-size", required_argument, NULL, 1100 },
+        { "recovery-size", required_argument, NULL, 1101 },
+        { "system-size", required_argument, NULL, 1102 },
+        { "root-size", required_argument, NULL, 1103 },
+        { "etc-size", required_argument, NULL, 1104 },
         { "self-test-timeout", required_argument, NULL, 1000 },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
@@ -872,6 +979,12 @@ int main(int argc, char **argv)
     keel_set_progname("keel-install");
     memset(&ctx, 0, sizeof(ctx));
     ctx.timeout = 60;
+    ctx.esp_mb = KEEL_DEFAULT_ESP_MB;
+    ctx.recovery_mb = KEEL_DEFAULT_RECOVERY_MB;
+    ctx.system_mb = KEEL_DEFAULT_SYSTEM_MB;
+    ctx.root_mb = KEEL_DEFAULT_ROOT_MB;
+    ctx.etc_mb = KEEL_DEFAULT_ETC_MB;
+    ctx.data_min_mb = KEEL_DEFAULT_DATA_MIN_MB;
     for (i = 0; i < M_COUNT; i++)
         snprintf(ctx.mounts[i].target, sizeof(ctx.mounts[i].target), "%s",
                  mount_targets[i]);
@@ -894,6 +1007,26 @@ int main(int argc, char **argv)
                 keel_err("invalid timeout: %s", optarg);
                 return 2;
             }
+            break;
+        case 1100:
+            if (parse_mib("esp-size", optarg, &ctx.esp_mb) < 0)
+                return 2;
+            break;
+        case 1101:
+            if (parse_mib("recovery-size", optarg, &ctx.recovery_mb) < 0)
+                return 2;
+            break;
+        case 1102:
+            if (parse_mib("system-size", optarg, &ctx.system_mb) < 0)
+                return 2;
+            break;
+        case 1103:
+            if (parse_mib("root-size", optarg, &ctx.root_mb) < 0)
+                return 2;
+            break;
+        case 1104:
+            if (parse_mib("etc-size", optarg, &ctx.etc_mb) < 0)
+                return 2;
             break;
         case 1000:
             if (parse_timeout(optarg, &self_test_timeout) < 0) {
