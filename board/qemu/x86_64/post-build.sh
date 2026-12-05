@@ -31,6 +31,22 @@ sed -i 's|^root:x:0:0:root:/root:|root:x:0:0:root:/home/root:|' \
 rm -rf "${target_dir}/root"
 install -d -m 0700 "${target_dir}/root"
 
+# The root filesystem is read-only erofs: point the writable FHS trees at
+# /var (data subvolume) and /run (tmpfs). Absolute targets, as in Fedora.
+rm -rf "${target_dir:?}/srv"
+ln -sfn /var/srv "${target_dir}/srv"
+rm -rf "${target_dir:?}/opt"
+ln -sfn /var/opt "${target_dir}/opt"
+rm -rf "${target_dir:?}/usr/local"
+ln -sfn /var/usrlocal "${target_dir}/usr/local"
+rm -rf "${target_dir:?}/media"
+ln -sfn /run/media "${target_dir}/media"
+
+# /mnt stays a plain empty directory: FHS requires it, and a mount does not
+# need a writable parent directory.
+rm -rf "${target_dir:?}/mnt"
+install -d -m 0755 "${target_dir}/mnt"
+
 # Keep a structured factory baseline for future three-way merges. This must
 # run after the edits above. The relative symlinks intentionally stay as they
 # are; compare the baseline without dereferencing links.

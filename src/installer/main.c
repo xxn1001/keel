@@ -686,6 +686,15 @@ static int step_data(struct ctx *ctx)
     rc = make_dir(ctx, "/mnt/var/log/journal", 0755);
     if (rc != 0)
         return rc;
+    rc = make_dir(ctx, "/mnt/var/srv", 0755);
+    if (rc != 0)
+        return rc;
+    rc = make_dir(ctx, "/mnt/var/opt", 0755);
+    if (rc != 0)
+        return rc;
+    rc = make_dir(ctx, "/mnt/var/usrlocal", 0755);
+    if (rc != 0)
+        return rc;
     rc = umount_fs(ctx, &ctx->mounts[M_VAR]);
     if (rc != 0)
         return rc;
