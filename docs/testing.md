@@ -135,7 +135,7 @@ run-qemu.py --serial FILE [--expect TEXT]... [--timeout 180]
             [--kernel FILE --initrd FILE] [--append CMDLINE] [--dry-run]
 ```
 
-- `--expect` 可以给多次，**全部**出现才算成功；超时默认 180 s。
+- `--expect` 可以给多次，按 **Python 正则**解释，**全部**命中才算成功；超时默认 180 s。
 - 退出码：`0` 全部命中；`124` 超时；`1` QEMU 起不来或缺工具；`2` 参数错误。
 - OVMF 自己找（`/usr/share/edk2/x64`、`/usr/share/edk2-ovmf/x64`、`/usr/share/OVMF`），
   也可显式给；`--accel auto` 时 `/dev/kvm` 可写就用 kvm。

@@ -11,12 +11,15 @@
   范围、工作项与 gate 见 [`releases/v0.2/design.md`](releases/v0.2/design.md)。
   **M1 已完成**：产物分 `images` / `payload` / `releases/<id>` 三层，
   `--source` 指 `releases/<id>`（证据 [`evidence/2026-12-04-m1-artifacts.md`](evidence/2026-12-04-m1-artifacts.md)）。
+  **M2 已完成**：`/srv` `/opt` `/usr/local` 指到 `/var`，`/media` 指到 `/run/media`，
+  `/mnt` 保留为目录（证据 [`evidence/2026-12-04-m2-fhs.md`](evidence/2026-12-04-m2-fhs.md)）。
+  **M6 已完成**：`tools/qemu/` 的介质构造与 QEMU 驱动可复用，`run-uki-smoke.sh` 重写其上
+  （证据 [`evidence/2026-12-04-m6-harness.md`](evidence/2026-12-04-m6-harness.md)）。
 
 ## 下一步
 
-**M2 FHS 调整**（`/srv`、`/opt`、`/usr/local` 指到 `/var`；`/media` 指到 `/run/media`）
-与 **M6 tools** 并行（文件集不相交），然后 M3 声明式尺寸、M4 手动安装、
-M5 更新器三件套、M7 审计+验收。
+**M3 声明式尺寸**（`board/common/install-defaults.mk` + `build.local` + CLI + 容量校验），
+随后 M4 手动安装、M5 更新器三件套、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
