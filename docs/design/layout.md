@@ -53,6 +53,22 @@
 - 缓解措施：journald `SystemMaxUse`、podman prune、80% 告警、`btrfs scrub`、`btrfs send` 到 USB。
 - 不默认启用 qgroup；如果以后要硬限制 `/var`，再评估 qgroup/squota 或 zfs dataset quota。
 
+### 4.1 可写的顶层目录
+
+`/` 是只读 erofs，所以 FHS 要求可写的几个顶层目录都是**符号链接**，指向 data 的 `var`
+子卷或 tmpfs（契约见 [`releases/v0.2/design.md`](../releases/v0.2/design.md) §6）：
+
+| 链接 | 目标 | 谁创建 |
+|---|---|---|
+| `/srv` | `/var/srv` | 安装器；`/usr/lib/tmpfiles.d/keel-fhs.conf` 兜底 |
+| `/opt` | `/var/opt` | 同上 |
+| `/usr/local` | `/var/usrlocal` | 同上（**不是** `/var/usr/local`） |
+| `/media` | `/run/media` | 同上（`/run` 是 tmpfs，重启即清） |
+
+- `/mnt` **保留为普通空目录**：挂载不需要可写的父目录。
+- tmpfiles 那一条是为**升级上来的老机器**准备的：它们的 `/var` 里还没有这些目录。
+- `/var` 没挂上时这些链接悬空。这是可接受的降级——data 坏了本来就要进 recovery。
+
 ## 5. 挂载表
 
 | 目标 | 源 | 类型 | 选项 | 谁挂 |
