@@ -38,21 +38,19 @@ headless 服务器起不来没人按键；更新必须原子，失败必须自�
 ## 3. User-visible behavior
 
 ```text
-# 1) 运行中的系统：只取回，不写盘
-cp rootfs.erofs /var/lib/keel/staging/
-bootctl set-oneshot keel-recovery      # 下次启动进 recovery
+# 1) 运行中的系统：只放载荷，不写盘
+cp out/releases/<id>/* /var/lib/keel/staging/
+bootctl set-oneshot keel-update.efi     # 下次启动进 update 条目
 reboot
 
-# 2) recovery：真的写盘
-keel-update stage /mnt/data/lib/keel/staging
-keel-update switch b
-keel-update status
-reboot                                  # 进新槽
+# 2) update 条目自己做：stage（写 root、合并 /etc、写 UKI、指向新槽）→ 重启进新槽
 ```
 
-- `stage`：把 payload 写进非活动 root LV，安排下次启动。**只在 recovery 里可用。**
-- `switch`：改默认槽。只在 recovery 里可用。
-- `status`：当前槽、ESP 条目、LV 大小、上次结果。
+- `stage`：写非活动 root LV、合并 `/etc`、写 UKI、把下次启动指向新槽。**只在 recovery 里跑**；
+  `keel.mode=update` 的条目自动调用它，不需要人工命令。
+- 没有 `switch`：它和 stage 的最后一步重复（[ADR-0006](../decisions/ADR-0006-update-rollback.md)
+  2026-12-07 的 errata）。
+- 没有 `status`：v0.3 再做。现在用 `bootctl list`、`lvs`、`/var/lib/keel/boot-ok` 手工看。
 - 第一部分由 systemd 的常规工具（`cp`/`scp`/`curl`）就能完成，不需要 `keel-*`；
   真正的写入器只在 recovery 里。
 

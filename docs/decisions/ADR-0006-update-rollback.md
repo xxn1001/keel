@@ -69,3 +69,13 @@ W-2 在 E2 上实测了两条与本 ADR 措辞不符的行为，结论保留、�
 - [F-003](../features/F-003-ab-update.md)
 - [ADR-0005](ADR-0005-uki-boot.md)
 - [verification.md](../verification.md) A-007
+
+## Errata (2026-12-07)
+
+实现 M5a/M5b 之后确认：§Decision 列的三个子命令只需要两个。
+
+1. **`switch` 并入 `stage`**。§Decision 本来就把 `bootctl set-oneshot keel-<slot>` 放在
+   stage 的最后一步；再留一个独立的 `switch` 等于给同一个动作开两个入口，还会制造
+   「stage 了但没 switch」的半状态。v0.2 只有 `keel-update stage`。
+2. **`status` 推迟到 v0.3**。它要显示当前槽、ESP 条目、LV 大小、上次结果，全是只读诊断，
+   用 `bootctl list`、`lvs`、`/var/lib/keel/boot-ok` 能手工拼出来。v0.2 不实现。
