@@ -64,17 +64,25 @@ reboot                                  # 进新槽
 | `keel.mode=update` | recovery 的 init 按此分派，直接执行 `keel-update stage /mnt/data/lib/keel/staging` |
 | `/dev/system/root_a` / `root_b` | 目标 LV 标准路径 |
 | `/boot/EFI/Linux/keel-<slot>+10.efi` | 候选 UKI |
-| `bootctl set-oneshot keel-<slot>` | 一次性启动 |
+| `keel-update stage --payload DIR --active a|b [--esp DIR] [--dry-run] [--timeout N]` | 写非激活 root LV 和对应 UKI；**不碰引导条目**（M5a） |
+| `bootctl set-oneshot keel-<slot>` | 一次性启动（M5b） |
 | `boot-complete.target` | 成功判据 |
 | `/var/lib/keel/staging/` | 载荷落地位置（运行中视角） |
 
-payload 目录：
+payload 目录就是构建产物里的 `out/releases/<id>/`（见
+[`releases/v0.2/design.md`](../releases/v0.2/design.md) §5），`stage` 只用到
+`rootfs.erofs`、`manifest.txt` 和对应槽的 UKI：
 
 ```text
 <payload-dir>/
 |-- rootfs.erofs
-|-- keel-<slot>.efi
-`-- VERSION
+|-- keel-a.efi
+|-- keel-b.efi
+|-- recovery.erofs
+|-- recovery.cpio
+|-- bzImage / initrd.cpio / keel-install
+|-- manifest.txt
+`-- release.txt
 ```
 
 ## 5. Design
@@ -97,6 +105,9 @@ payload 目录：
 
 ### 5.1 stage 顺序
 
+M5a 只做第 1-6 步，M5b 做第 7-8 步。M5a 里 `--active` 是**必填**；M5b 起可以省略，
+按第 1 步从 `/var/lib/keel/boot-ok` 推断。
+
 1. 确定"当前可用槽"：读 `/mnt/data/lib/keel/boot-ok` 里的 `slot=`（[ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)
    写的成功标记）。读不到时退到 ESP 的默认条目；两者都没有就拒绝执行。
    **不要读 `/proc/cmdline`**：在 recovery 里 cmdline 不带 `root=`，没有槽信息。
@@ -105,7 +116,7 @@ payload 目录：
 4. 检查目标 LV 没有被挂载（`/proc/self/mountinfo`/`findmnt`）。
 5. 打开 `/dev/system/root_b`（`O_WRONLY|O_SYNC`），顺序写 `rootfs.erofs`，`fsync`。
 6. 写 ESP `EFI/Linux/keel-<slot>+10.efi`，`fsync`。
-7. `bootctl set-oneshot keel-<slot>`（entry ID 不带 `+10`）。
+7. （M5b）`bootctl set-oneshot keel-<slot>`（entry ID 不带 `+10`）。
 8. 返回 0；任一步失败返回非 0。
 
 顺序理由：**入口点最后写**。先写 root，后写 UKI；如果 UKI 写失败，旧 UKI 仍指向旧 root。

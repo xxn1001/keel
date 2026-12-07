@@ -45,6 +45,8 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 
 - `sshd` / 有线网络配置（F-006 的剩余部分，v0.3）
 - 自动下载、定时更新、增量更新
+- 自己实现块设备枚举（`keel-install --list`）：recovery 里用现成的 `lsblk`/`sfdisk`，
+  不写第二个 `lsblk`
 - recovery 自我更新（只能靠 U 盘，见 ADR-0016）
 - A/B 之外的任何槽
 
@@ -55,9 +57,9 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 | M1 | 产物布局标准化 | `out/images` / `out/payload` / `out/releases/<id>`；manifest 加 build-id | — |
 | M2 | FHS 调整 | 见 §6；安装器建目标目录 | M1 |
 | M3 | 声明式尺寸 | `board/common/install-defaults.mk` + `build.local` 覆盖 + CLI 参数 + 容量校验 | M1 |
-| M4 | 手动安装 | `keel-install --list`；文档写"进 recovery shell 怎么判断装哪块盘" | M3 |
+| M4 | 手动安装 | recovery 树补 `lsblk`；文档写"怎么判断装哪块盘"（`lsblk` / `sfdisk -l` / `blkid`，不写枚举代码） | M3 |
 | M6 | `tools/` 充实 | `tools/lib/{log,wait,qemu}.sh`、`tools/qemu/{run-qemu.py,mk-esp.sh,mk-payload.sh,mk-disk.sh}` | M1 |
-| M5a | 更新器：写非活动 LV | `keel-update write`：校验载荷、写 root LV、写 UKI | M1, M6 |
+| M5a | 更新器：写非活动 LV | `keel-update stage`：校验载荷、写 root LV、写 UKI；**不含 `set-oneshot`** | M1, M6 |
 | M5b | 更新器：切槽与 bless | oneshot 切换、成功判定、失败计数；ESP recovery UKI 入口（[ADR-0016](../../decisions/ADR-0016-maintenance-in-recovery.md) §3.1） | M5a |
 | M5c | 更新器：`/etc` 三方合并 | 按 ADR-0017 的规则表；冲突落 `/var/lib/keel/etc-conflicts/` | M5b |
 | M7 | 审计 + 验收 | `docs/audit/` + `docs/evidence/` 各一份 | 全部 |
@@ -82,6 +84,7 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 ```text
 out/
   images/            Buildroot 的车间：bzImage、rootfs.erofs、keel-install
+                     （M5a 起还有 keel-update；payload/releases 的内容不变）
   payload/           本轮构建的自包含交付物，10 个文件
   releases/<id>/     payload 的不可变快照（硬链接），带 build-id
 ```

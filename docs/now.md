@@ -20,8 +20,9 @@
 
 ## 下一步
 
-**M4 手动安装**（`keel-install --list`）与 **M5a 更新器：写非活动 LV** 并行，
-随后 M5b 切槽、M5c `/etc` 合并、M7 审计+验收。
+**M5a 更新器：写非活动 LV**（`keel-update stage`，recovery 树同时补上 `lsblk`，
+后者是 M4 的全部代码量——块设备枚举用现成工具，不写 `--list`），
+随后 M5b 切槽与 bless、M5c `/etc` 三方合并、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
