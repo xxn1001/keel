@@ -69,17 +69,38 @@ int keel_path_is_mounted(const char *path)
     struct stat source_st;
     FILE *fp;
     char line[4096];
+    char resolved[PATH_MAX];
+    char mount_point[PATH_MAX];
     char source[PATH_MAX];
+    const char *use;
+    const char *mountinfo;
     int mounted = 0;
 
-    if (stat(path, &st) < 0 || !S_ISBLK(st.st_mode))
+    if (stat(path, &st) < 0)
         return 0;
-    fp = fopen("/proc/self/mountinfo", "r");
+    use = realpath(path, resolved) != NULL ? resolved : path;
+    mountinfo = getenv("KEEL_MOUNTINFO");
+    if (mountinfo == NULL || *mountinfo == '\0')
+        mountinfo = "/proc/self/mountinfo";
+    fp = fopen(mountinfo, "r");
     if (fp == NULL)
         return 1;
     while (fgets(line, sizeof(line), fp) != NULL) {
         unsigned maj, min;
         char *sep;
+
+        /*
+         * The mount point is field 5. Compare it for every file type so a
+         * regular-file test LV can be marked mounted.
+         */
+        if (sscanf(line, "%*d %*d %u:%u %*s %4095s", &maj, &min,
+                   mount_point) == 3 &&
+            strcmp(mount_point, use) == 0) {
+            mounted = 1;
+            break;
+        }
+        if (!S_ISBLK(st.st_mode))
+            continue;
 
         if (sscanf(line, "%*d %*d %u:%u", &maj, &min) == 2 &&
             same_device(path, makedev(maj, min))) {
@@ -279,13 +300,13 @@ int keel_write_image(const char *source, const char *target,
         keel_err("cannot open %s: %s", source, strerror(errno));
         return -1;
     }
-    out = open(target, O_WRONLY);
+    out = open(target, O_WRONLY | O_SYNC);
     if (out < 0) {
         keel_err("cannot open %s: %s", target, strerror(errno));
         close(in);
         return -1;
     }
-    if (ioctl(out, BLKGETSIZE64, &target_size) < 0) {
+    if (keel_path_device_size(target, &target_size) < 0) {
         keel_err("cannot size %s: %s", target, strerror(errno));
         close(in);
         close(out);

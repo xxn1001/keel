@@ -41,6 +41,7 @@ partx=$(find_tool partx)
 dump_erofs=$(find_tool dump.erofs)
 blkid=$(find_tool blkid)
 bootctl=$(find_tool bootctl)
+lsblk=$(find_tool lsblk)
 systemd_boot="${target_dir}/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
 test -f "${systemd_boot}" || {
     echo "mkrecovery: missing ${systemd_boot}" >&2
@@ -50,6 +51,11 @@ test -f "${systemd_boot}" || {
 keel_install="${images_dir}/keel-install"
 test -x "${keel_install}" || {
     echo "mkrecovery: missing ${keel_install}; run tools/build.sh first" >&2
+    exit 1
+}
+keel_update="${images_dir}/keel-update"
+test -x "${keel_update}" || {
+    echo "mkrecovery: missing ${keel_update}; run tools/build.sh first" >&2
     exit 1
 }
 
@@ -82,6 +88,9 @@ python3 "${repo_dir}/tools/lib/collect-deps.py" \
     "${keel_install}"
 python3 "${repo_dir}/tools/lib/collect-deps.py" \
     "${target_dir}" "${work_dir}/usr/bin" "${work_dir}/lib" "${bootctl}"
+python3 "${repo_dir}/tools/lib/collect-deps.py" \
+    "${target_dir}" "${work_dir}/sbin" "${work_dir}/lib" \
+    "${keel_update}" "${lsblk}"
 
 "${work_dir}/lib/ld-linux-x86-64.so.2" --library-path "${work_dir}/lib" \
     "${work_dir}/bin/busybox" --install -s "${work_dir}/bin"

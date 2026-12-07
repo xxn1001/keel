@@ -40,7 +40,7 @@ keel-install'
 printf '%s\n' "$payload_names" | LC_ALL=C sort > "$test_tmp/payload.names"
 printf '%s\n' "$manifest_names" > "$test_tmp/manifest.names"
 expected_payload=$(cat "$test_tmp/payload.names")
-expected_images=$(printf '%s\n' bzImage rootfs.erofs keel-install | LC_ALL=C sort)
+expected_images=$(printf '%s\n' bzImage rootfs.erofs keel-install keel-update | LC_ALL=C sort)
 
 list_entries() {
     (CDPATH='' cd -- "$1" && find . -mindepth 1 -maxdepth 1 -print |
@@ -132,7 +132,7 @@ if [ ! -d "$images" ]; then
     test_fail "out/images: missing"
 else
     assert_eq "$expected_images" "$(list_entries "$images")" "images entries"
-    for name in bzImage rootfs.erofs keel-install; do
+    for name in bzImage rootfs.erofs keel-install keel-update; do
         assert_regular "$images/$name" "images/$name"
     done
     assert_not_exists "$images/rootfs.cpio" \
