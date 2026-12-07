@@ -4,6 +4,60 @@
 # This file is safe to source: it only defines functions. Run it directly
 # to configure and build; source it to use keel_jobs in tests.
 
+# keel_size_default <mkfile> <name>
+# Print the value of "NAME ?= value" in mkfile.
+keel_size_default() {
+    _keel_mkfile=$1
+    _keel_size_name=$2
+    awk -v name="$_keel_size_name" \
+        '$1 == name && $2 == "?=" { print $3; exit }' "$_keel_mkfile"
+}
+# keel_validate_sizes <esp> <recovery> <system> <root> <etc> <data_min>
+keel_validate_sizes() {
+    for _keel_pair in "ESP:$1" "RECOVERY:$2" "SYSTEM:$3" "ROOT:$4" \
+        "ETC:$5" "DATA_MIN:$6"; do
+        _keel_name=${_keel_pair%%:*}
+        _keel_value=${_keel_pair#*:}
+        case "$_keel_value" in
+            ''|0|0*|*[!0-9]*)
+                echo "keel: KEEL_${_keel_name}_MB must be a positive decimal integer: $_keel_value" >&2
+                return 1
+                ;;
+        esac
+    done
+}
+
+# keel_sync_sizes <out_dir> <esp> <recovery> <system> <root> <etc> <data_min>
+# Record the final size values. Rebuild keel-install only when they change.
+keel_sync_sizes() {
+    _keel_sync_out=$1
+    _keel_sync_file="$_keel_sync_out/.keel-sizes"
+    _keel_sync_tmp="$_keel_sync_file.tmp.$$"
+
+    if ! {
+        printf 'KEEL_ESP_MB=%s\n' "$2"
+        printf 'KEEL_RECOVERY_MB=%s\n' "$3"
+        printf 'KEEL_SYSTEM_MB=%s\n' "$4"
+        printf 'KEEL_ROOT_MB=%s\n' "$5"
+        printf 'KEEL_ETC_MB=%s\n' "$6"
+        printf 'KEEL_DATA_MIN_MB=%s\n' "$7"
+    } > "$_keel_sync_tmp"; then
+        rm -f "$_keel_sync_tmp"
+        return 1
+    fi
+    if [ -f "$_keel_sync_file" ] && \
+        cmp -s "$_keel_sync_tmp" "$_keel_sync_file"; then
+        rm -f "$_keel_sync_tmp"
+        return 0
+    fi
+    if ! mv -f "$_keel_sync_tmp" "$_keel_sync_file"; then
+        rm -f "$_keel_sync_tmp"
+        return 1
+    fi
+    rm -f "$_keel_sync_out"/build/keel-install-*/.stamp_built || return 1
+    return 0
+}
+
 # keel_jobs <nproc> <ram_gib>
 # Print min(nproc, ram_gib - 2, 16), with a lower bound of 1.
 keel_jobs() {
@@ -145,6 +199,19 @@ keel_build_main() {
     ram_gib=$(keel_ram_gib)
     keel_load_local "$repo_dir/build.local"
 
+    defaults_mk="$repo_dir/board/common/install-defaults.mk"
+    esp_mb=${KEEL_ESP_MB:-$(keel_size_default "$defaults_mk" KEEL_ESP_MB)}
+    recovery_mb=${KEEL_RECOVERY_MB:-$(keel_size_default "$defaults_mk" KEEL_RECOVERY_MB)}
+    system_mb=${KEEL_SYSTEM_MB:-$(keel_size_default "$defaults_mk" KEEL_SYSTEM_MB)}
+    root_mb=${KEEL_ROOT_MB:-$(keel_size_default "$defaults_mk" KEEL_ROOT_MB)}
+    etc_mb=${KEEL_ETC_MB:-$(keel_size_default "$defaults_mk" KEEL_ETC_MB)}
+    data_min_mb=${KEEL_DATA_MIN_MB:-$(keel_size_default "$defaults_mk" KEEL_DATA_MIN_MB)}
+
+    keel_validate_sizes "$esp_mb" "$recovery_mb" "$system_mb" "$root_mb" \
+        "$etc_mb" "$data_min_mb" || return 1
+
+    size_vars="KEEL_ESP_MB=$esp_mb KEEL_RECOVERY_MB=$recovery_mb KEEL_SYSTEM_MB=$system_mb KEEL_ROOT_MB=$root_mb KEEL_ETC_MB=$etc_mb KEEL_DATA_MIN_MB=$data_min_mb"
+
     if [ -n "$jobs_override" ]; then
         jobs=$jobs_override
     elif [ -n "${KEEL_JOBS:-}" ]; then
@@ -172,13 +239,22 @@ keel_build_main() {
         fi
     fi
 
-    build_cmd="make -C out BR2_JLEVEL=$jobs"
+    build_cmd="make -C out BR2_JLEVEL=$jobs $size_vars"
     if [ "$dry_run" -eq 1 ]; then
         printf '%s\n' "$build_cmd"
         return 0
     fi
 
-    make -C out BR2_JLEVEL="$jobs"
+    keel_sync_sizes "$out_dir" "$esp_mb" "$recovery_mb" "$system_mb" \
+        "$root_mb" "$etc_mb" "$data_min_mb" || return 1
+
+    make -C out BR2_JLEVEL="$jobs" \
+        KEEL_ESP_MB="$esp_mb" \
+        KEEL_RECOVERY_MB="$recovery_mb" \
+        KEEL_SYSTEM_MB="$system_mb" \
+        KEEL_ROOT_MB="$root_mb" \
+        KEEL_ETC_MB="$etc_mb" \
+        KEEL_DATA_MIN_MB="$data_min_mb"
 
     printf 'keel: build done, jobs=%s, images in out/images/, payload in out/payload/, releases in out/releases/<id>/\n' "$jobs"
 }
