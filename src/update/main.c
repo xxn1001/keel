@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <keel/fs.h>
 #include <keel/proc.h>
+#include "merge.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -18,6 +19,11 @@
 #define DEFAULT_EFIVARS "/sys/firmware/efi/efivars"
 #define DEFAULT_SYSTEM_DIR "/dev/system"
 #define UKI_TRIES 10
+
+#define MERGE_OLD_MNT "/mnt/old"
+#define MERGE_NEW_MNT "/mnt/new"
+#define MERGE_LIVE_MNT "/mnt/etc"
+#define MERGE_OLD_ETC MERGE_OLD_MNT "/usr/etc"
 
 static const char *const payload_files[] = {
     "rootfs.erofs",
@@ -52,7 +58,11 @@ static void usage(FILE *out)
             "[--state-dir <dir>]\n"
             "       [--esp <dir>] [--dry-run] [--no-switch] "
             "[--timeout <sec>]\n"
+            "       %s etc-merge --old <dir> --new <dir> --live <dir>\n"
+            "       [--conflicts <dir>] [--log <file>] [--state-dir <dir>]\n"
+            "       [--dry-run]\n"
             "\n"
+            "  stage:\n"
             "  --payload directory with rootfs.erofs, keel-a.efi, "
             "keel-b.efi, manifest.txt\n"
             "  --active  slot the system booted from: a or b "
@@ -62,8 +72,20 @@ static void usage(FILE *out)
             "  --esp     ESP mount point (default " DEFAULT_ESP ")\n"
             "  --dry-run print the plan and exit without writing\n"
             "  --no-switch write root and UKI without bootctl set-oneshot\n"
-            "  --timeout seconds to wait for bootctl (default 60)\n",
-            keel_progname());
+            "  --timeout seconds to wait for bootctl (default 60)\n"
+            "\n"
+            "  etc-merge:\n"
+            "  --old     old baseline directory (missing or unreadable: "
+            "skip)\n"
+            "  --new     new baseline directory\n"
+            "  --live    live configuration directory\n"
+            "  --conflicts conflict directory (default <state-dir>/"
+            "etc-conflicts)\n"
+            "  --log     merge log (default <state-dir>/merge.log)\n"
+            "  --state-dir directory for the log and conflicts (default "
+            DEFAULT_STATE_DIR ")\n"
+            "  --dry-run print the merge plan without writing\n",
+            keel_progname(), keel_progname());
 }
 
 static void build_paths(struct ctx *ctx)
@@ -380,6 +402,209 @@ static int switch_oneshot(struct ctx *ctx)
     return 0;
 }
 
+struct mount_point {
+    int active;
+    char target[PATH_MAX];
+};
+
+static int path_join(char *out, size_t size, const char *base,
+                     const char *name)
+{
+    int n;
+
+    n = snprintf(out, size, "%s/%s", base, name);
+    if (n < 0 || (size_t)n >= size)
+        return -1;
+    return 0;
+}
+
+static int etc_merge_main(int argc, char **argv)
+{
+    static const struct option options[] = {
+        { "old", required_argument, NULL, 'o' },
+        { "new", required_argument, NULL, 'w' },
+        { "live", required_argument, NULL, 'l' },
+        { "conflicts", required_argument, NULL, 'c' },
+        { "log", required_argument, NULL, 'g' },
+        { "state-dir", required_argument, NULL, 's' },
+        { "dry-run", no_argument, NULL, 'n' },
+        { "help", no_argument, NULL, 'h' },
+        { NULL, 0, NULL, 0 },
+    };
+    const char *state_dir = DEFAULT_STATE_DIR;
+    const char *old_dir = NULL;
+    const char *new_dir = NULL;
+    const char *live_dir = NULL;
+    const char *conflicts = NULL;
+    const char *log_path = NULL;
+    char conflicts_buf[PATH_MAX];
+    char log_buf[PATH_MAX];
+    int dry_run = 0;
+    int opt;
+
+    opterr = 0;
+    while ((opt = getopt_long(argc, argv, "", options, NULL)) != -1) {
+        switch (opt) {
+        case 'o':
+            old_dir = optarg;
+            break;
+        case 'w':
+            new_dir = optarg;
+            break;
+        case 'l':
+            live_dir = optarg;
+            break;
+        case 'c':
+            conflicts = optarg;
+            break;
+        case 'g':
+            log_path = optarg;
+            break;
+        case 's':
+            state_dir = optarg;
+            break;
+        case 'n':
+            dry_run = 1;
+            break;
+        case 'h':
+            usage(stdout);
+            return 0;
+        default:
+            usage(stderr);
+            return 2;
+        }
+    }
+    if (optind != argc || old_dir == NULL || new_dir == NULL ||
+        live_dir == NULL) {
+        usage(stderr);
+        return 2;
+    }
+    if (conflicts == NULL) {
+        if (path_join(conflicts_buf, sizeof(conflicts_buf), state_dir,
+                      "etc-conflicts") < 0) {
+            keel_err("etc-merge: conflicts path is too long");
+            return 2;
+        }
+        conflicts = conflicts_buf;
+    }
+    if (log_path == NULL) {
+        if (path_join(log_buf, sizeof(log_buf), state_dir,
+                      "merge.log") < 0) {
+            keel_err("etc-merge: log path is too long");
+            return 2;
+        }
+        log_path = log_buf;
+    }
+    if (keel_etc_merge(old_dir, new_dir, live_dir, conflicts, log_path,
+                       dry_run, NULL) != 0)
+        return 1;
+    return 0;
+}
+
+
+static int mount_node(const char *source, const char *target,
+                      const char *type, const char *options,
+                      struct mount_point *mp, unsigned timeout)
+{
+    char *argv[] = { "mount", "-t", (char *)type, "-o", (char *)options,
+                     (char *)source, (char *)target, NULL };
+    int rc;
+
+    keel_print_argv("exec", argv);
+    rc = keel_run_timeout(argv, timeout);
+    if (rc != 0) {
+        keel_err("etc-merge: mount %s failed with status %d", target, rc);
+        return -1;
+    }
+    snprintf(mp->target, sizeof(mp->target), "%s", target);
+    mp->active = 1;
+    return 0;
+}
+
+static int umount_node(struct mount_point *mp, unsigned timeout)
+{
+    char *argv[] = { "umount", mp->target, NULL };
+    int rc;
+
+    if (!mp->active)
+        return 0;
+    keel_print_argv("exec", argv);
+    rc = keel_run_timeout(argv, timeout);
+    if (rc != 0) {
+        keel_err("etc-merge: umount %s failed with status %d",
+                 mp->target, rc);
+        return -1;
+    }
+    mp->active = 0;
+    return 0;
+}
+
+static int merge_etc(struct ctx *ctx)
+{
+    const char *system_dir = getenv("KEEL_SYSTEM_DIR");
+    const char *old_etc = MERGE_OLD_ETC;
+    const char *new_etc = MERGE_NEW_MNT "/usr/etc";
+    char system_etc[PATH_MAX];
+    char log_path[PATH_MAX];
+    char conflicts_path[PATH_MAX];
+    struct mount_point mounts[3];
+    int nmounts = 0;
+    int rc = 0;
+
+    if (system_dir == NULL || *system_dir == '\0')
+        system_dir = DEFAULT_SYSTEM_DIR;
+    if (path_join(system_etc, sizeof(system_etc), system_dir, "etc") < 0 ||
+        path_join(log_path, sizeof(log_path), ctx->state_dir,
+                  "merge.log") < 0 ||
+        path_join(conflicts_path, sizeof(conflicts_path), ctx->state_dir,
+                  "etc-conflicts") < 0) {
+        keel_err("etc-merge: state or system path is too long");
+        return -1;
+    }
+    memset(mounts, 0, sizeof(mounts));
+    if (ctx->dry_run) {
+        printf("plan: etc-merge %s -> %s -> %s\n", old_etc, new_etc,
+               MERGE_LIVE_MNT);
+        return 0;
+    }
+    if (keel_mkdir_p(MERGE_OLD_MNT, 0755) < 0 ||
+        keel_mkdir_p(MERGE_NEW_MNT, 0755) < 0 ||
+        keel_mkdir_p(MERGE_LIVE_MNT, 0755) < 0) {
+        keel_merge_skip(log_path, old_etc);
+        keel_log("etc-merge: skip, cannot create the mount points");
+        return 0;
+    }
+    if (mount_node(ctx->active_root, MERGE_OLD_MNT, "erofs", "ro",
+                   &mounts[nmounts], ctx->timeout) < 0) {
+        keel_merge_skip(log_path, old_etc);
+        keel_log("etc-merge: skip, cannot mount the old root");
+        return 0;
+    }
+    nmounts++;
+    if (mount_node(ctx->root_path, MERGE_NEW_MNT, "erofs", "ro",
+                   &mounts[nmounts], ctx->timeout) < 0) {
+        rc = -1;
+        goto out;
+    }
+    nmounts++;
+    if (mount_node(system_etc, MERGE_LIVE_MNT, "ext4", "rw,noatime",
+                   &mounts[nmounts], ctx->timeout) < 0) {
+        rc = -1;
+        goto out;
+    }
+    nmounts++;
+    if (keel_etc_merge(old_etc, new_etc, MERGE_LIVE_MNT, conflicts_path,
+                       log_path, 0, NULL) < 0)
+        rc = -1;
+out:
+    while (nmounts > 0) {
+        nmounts--;
+        if (umount_node(&mounts[nmounts], ctx->timeout) < 0)
+            rc = -1;
+    }
+    return rc;
+}
+
 int main(int argc, char **argv)
 {
     static const struct option options[] = {
@@ -409,6 +634,8 @@ int main(int argc, char **argv)
         usage(stdout);
         return 0;
     }
+    if (strcmp(argv[1], "etc-merge") == 0)
+        return etc_merge_main(argc - 1, argv + 1);
     if (strcmp(argv[1], "stage") != 0) {
         usage(stderr);
         return 2;
@@ -482,6 +709,8 @@ int main(int argc, char **argv)
 
     if (ctx.dry_run) {
         keel_log("plan: active=%c target=%c", ctx.active, ctx.target);
+        if (merge_etc(&ctx) != 0)
+            return 1;
         keel_log("plan: root=%s bytes=%llu", ctx.root_path,
                  ctx.rootfs_size);
         keel_log("plan: uki=%s bytes=%llu", ctx.uki_path, ctx.uki_size);
@@ -491,6 +720,8 @@ int main(int argc, char **argv)
     }
 
     if (keel_write_image(ctx.payload_rootfs, ctx.root_path, NULL) != 0)
+        return 1;
+    if (merge_etc(&ctx) != 0)
         return 1;
     if (write_uki(&ctx) != 0)
         return 1;
