@@ -41,6 +41,7 @@ static const char *const source_files[] = {
     "recovery.erofs",
     "keel-a.efi",
     "keel-b.efi",
+    "keel-recovery.efi",
 };
 
 static const char *const part_labels[] = {
@@ -80,7 +81,7 @@ static void usage(FILE *out)
             "\n"
             "  --disk    target disk (real runs require a block device)\n"
             "  --source  directory with rootfs.erofs, recovery.erofs, "
-            "keel-a.efi, keel-b.efi\n"
+            "keel-a.efi, keel-b.efi, keel-recovery.efi\n"
             "  --dry-run print the full plan; a regular file is accepted "
             "for planning\n"
             "  --force   overwrite an existing partition table\n"
@@ -836,14 +837,19 @@ static int step_esp(struct ctx *ctx)
     char *bootctl[] = { "bootctl", "--esp-path=/mnt/esp", "install", NULL };
     char source_a[PATH_MAX];
     char source_b[PATH_MAX];
+    char source_recovery[PATH_MAX];
     char *cp_a[] = { "cp", "-a", source_a,
                      "/mnt/esp/EFI/Linux/keel-a+10.efi", NULL };
     char *cp_b[] = { "cp", "-a", source_b,
                      "/mnt/esp/EFI/Linux/keel-b+10.efi", NULL };
+    char *cp_recovery[] = { "cp", "-a", source_recovery,
+                            "/mnt/esp/EFI/Linux/keel-recovery.efi", NULL };
     int rc;
 
     snprintf(source_a, sizeof(source_a), "%s/keel-a.efi", ctx->source);
     snprintf(source_b, sizeof(source_b), "%s/keel-b.efi", ctx->source);
+    snprintf(source_recovery, sizeof(source_recovery), "%s/keel-recovery.efi",
+             ctx->source);
     rc = make_dir(ctx, "/mnt/esp", 0755);
     if (rc != 0)
         return esp_fail("cannot create ESP mount point");
@@ -866,6 +872,9 @@ static int step_esp(struct ctx *ctx)
     rc = exec_argv(ctx, cp_b);
     if (rc != 0)
         return esp_fail("cannot copy keel-b.efi");
+    rc = exec_argv(ctx, cp_recovery);
+    if (rc != 0)
+        return esp_fail("cannot copy keel-recovery.efi");
     rc = write_text(ctx, "/mnt/esp/loader/loader.conf",
                     "default keel-a*\ntimeout 3\n");
     if (rc != 0)
@@ -875,7 +884,8 @@ static int step_esp(struct ctx *ctx)
         return esp_fail("bootctl install failed");
     if (!ctx->dry_run &&
         (!keel_path_exists("/mnt/esp/EFI/Linux/keel-a+10.efi") ||
-         !keel_path_exists("/mnt/esp/EFI/Linux/keel-b+10.efi")))
+         !keel_path_exists("/mnt/esp/EFI/Linux/keel-b+10.efi") ||
+         !keel_path_exists("/mnt/esp/EFI/Linux/keel-recovery.efi")))
         return esp_fail("UKIs missing after bootctl install");
     rc = umount_fs(ctx, &ctx->mounts[M_ESP]);
     if (rc != 0)

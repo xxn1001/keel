@@ -53,9 +53,12 @@ uki_host_path() {
 
 uki_usage() {
     cat <<'EOF'
-usage: tools/mkuki.sh --root <device> --output <file>
+usage: tools/mkuki.sh (--root <device> | --cmdline <text>)
+                      [--initrd <file>] --output <file>
 
   --root    value for root= in the UKI command line
+  --cmdline full command line; wins over --root when both are given
+  --initrd  initramfs path (default <payload>/initrd.cpio)
   --output  output .efi path
 EOF
 }
@@ -70,6 +73,7 @@ uki_main() {
     payload_dir="${KEEL_PAYLOAD_DIR:-${repo_dir}/out/payload}"
     initrd="${payload_dir}/initrd.cpio"
     root=
+    cmdline=
     output=
 
     while [ "$#" -gt 0 ]; do
@@ -77,6 +81,16 @@ uki_main() {
             --root)
                 [ "$#" -ge 2 ] || uki_die "--root needs a value"
                 root=$2
+                shift 2
+                ;;
+            --cmdline)
+                [ "$#" -ge 2 ] || uki_die "--cmdline needs a value"
+                cmdline=$2
+                shift 2
+                ;;
+            --initrd)
+                [ "$#" -ge 2 ] || uki_die "--initrd needs a value"
+                initrd=$2
                 shift 2
                 ;;
             --output)
@@ -94,8 +108,15 @@ uki_main() {
         esac
     done
 
-    [ -n "$root" ] || uki_die "--root is required"
+    if [ -z "$root" ] && [ -z "$cmdline" ]; then
+        uki_die "one of --root or --cmdline is required"
+    fi
     [ -n "$output" ] || uki_die "--output is required"
+    if [ -n "$cmdline" ]; then
+        kernel_cmdline=$cmdline
+    else
+        kernel_cmdline=$(uki_cmdline "$root")
+    fi
     test -f "$stub" || uki_die "missing stub: $stub"
     test -f "$osrel" || uki_die "missing os-release: $osrel"
     test -f "$kernel" || uki_die "missing kernel: $kernel"
@@ -118,7 +139,7 @@ uki_main() {
     set -- build \
         --linux "$kernel" \
         --initrd "$initrd" \
-        --cmdline "$(uki_cmdline "$root")" \
+        --cmdline "$kernel_cmdline" \
         --os-release "@${osrel}" \
         --stub "$stub" \
         --output "$output_tmp"
