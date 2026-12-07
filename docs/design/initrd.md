@@ -298,10 +298,10 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 | 层 | 内容 | 谁写 |
 |---|---|---|
 | `out/images/` | `bzImage`、`rootfs.erofs`、`keel-install`、`keel-update` | Buildroot |
-| `out/payload/` | 下表 10 个文件；本轮构建的自包含交付物 | post-image |
-| `out/releases/<id>/` | 同样 10 个文件的硬链接；不可变快照 | post-image |
+| `out/payload/` | 下表 11 个文件；本轮构建的自包含交付物 | post-image |
+| `out/releases/<id>/` | 同样 11 个文件的硬链接；不可变快照 | post-image |
 
-`out/payload/` 的 10 个文件：
+`out/payload/` 的 11 个文件：
 
 | 文件 | 用途 |
 |---|---|
@@ -311,11 +311,12 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 | `recovery.erofs` | recovery 分区 |
 | `recovery.cpio` | 安装/维护时 RAM 启动 |
 | `keel-a.efi`、`keel-b.efi` | A/B UKI |
+| `keel-recovery.efi` | recovery 入口：`bzImage` + `recovery.cpio`，cmdline **不带 `root=`** |
 | `keel-install` | C 安装器；只进 recovery 树；从 `out/images` 复制 |
-| `manifest.txt` | 8 个产物的 sha256、字节数、文件名 |
+| `manifest.txt` | 9 个产物的 sha256、字节数、文件名 |
 | `release.txt` | `build-id`、`version`、`commit`、`date` |
 
-`manifest.txt` 只覆盖 8 个产物，不含它自己和 `release.txt`（否则循环）。
+`manifest.txt` 只覆盖 9 个产物，不含它自己和 `release.txt`（否则循环）。
 `rootfs.cpio` 不再产生：没有消费者，未压缩几十 MB。
 
 `tools/mkuki.sh` 调用宿主 `ukify build`，`--stub` 显式指向目标树里的

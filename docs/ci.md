@@ -98,13 +98,13 @@ build -> smoke -> upload artifact
 build -> smoke -> upload release artifact -> release notes
 ```
 
-Release 资产就是 `out/releases/<id>/` 的全部内容（10 个文件）：
+Release 资产就是 `out/releases/<id>/` 的全部内容（11 个文件）：
 
 - `rootfs.erofs`、`bzImage`、`keel-install`
 - `recovery.erofs`、`recovery.cpio`
-- `keel-a.efi` / `keel-b.efi`
+- `keel-a.efi` / `keel-b.efi` / `keel-recovery.efi`
 - `initrd.cpio`
-- `manifest.txt`（8 个产物的 sha256 与字节数）
+- `manifest.txt`（9 个产物的 sha256 与字节数）
 - `release.txt`（build-id、version、commit、date）
 - 测试日志
 
