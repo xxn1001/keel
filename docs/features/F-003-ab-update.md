@@ -65,7 +65,7 @@ reboot                                  # 进新槽
 | `/dev/system/root_a` / `root_b` | 目标 LV 标准路径 |
 | `/boot/EFI/Linux/keel-<slot>+10.efi` | 候选 UKI |
 | `keel-update stage --payload DIR --active a|b [--esp DIR] [--dry-run] [--timeout N]` | 写非激活 root LV 和对应 UKI；**不碰引导条目**（M5a） |
-| `bootctl set-oneshot keel-<slot>` | 一次性启动（M5b） |
+| `bootctl --esp-path=<esp> set-oneshot keel-<slot>+10.efi` | 一次性启动；entry id **带 `+10`**（M5b） |
 | `boot-complete.target` | 成功判据 |
 | `/var/lib/keel/staging/` | 载荷落地位置（运行中视角） |
 
@@ -105,7 +105,9 @@ payload 目录就是构建产物里的 `out/releases/<id>/`（见
 
 ### 5.1 stage 顺序
 
-M5a 只做第 1-6 步（2026-12-05 已实现），M5b 做第 7-8 步。M5a 里 `--active` 是**必填**；M5b 起可以省略，
+M5a 只做第 1-6 步（2026-12-05 已实现），M5b 做第 7-8 步（2026-12-07 已实现）。
+`stage` 的 `--active` 可以省略，此时从 `--state-dir`（默认 `/mnt/data/lib/keel`）的
+`boot-ok` 里读 `slot=`；`--no-switch` 只写不切。M5a 里 `--active` 是**必填**；M5b 起可以省略，
 按第 1 步从 `/var/lib/keel/boot-ok` 推断。
 
 1. 确定"当前可用槽"：读 `/mnt/data/lib/keel/boot-ok` 里的 `slot=`（[ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)

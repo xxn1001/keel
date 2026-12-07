@@ -22,12 +22,14 @@
   **M5b-1 已完成**：ESP 上有 `keel-recovery.efi`（kernel + `recovery.cpio`，无 `root=`），
   运行中的系统能 `bootctl set-oneshot` 进 recovery
   （证据 [`evidence/2026-12-07-m5b1-recovery-efi.md`](evidence/2026-12-07-m5b1-recovery-efi.md)）。
+  **M5b-2 已完成**：`keel-update.efi` 进 update 模式，recovery 自动 stage、切到新槽、重启，
+  失败留在 shell；gate 第 2 条的完整链路在 QEMU 上跑通
+  （证据 [`evidence/2026-12-07-m5b2-switch.md`](evidence/2026-12-07-m5b2-switch.md)）。
 
 ## 下一步
 
-**M5b-2 切槽**：`keel-update.efi`（cmdline 带 `keel.mode=update`）、`stage` 收尾
-`set-oneshot keel-<target>+10.efi`、recovery init 分派 `keel.mode=update`（零交互）。
-之后 M5c `/etc` 三方合并、M7 审计+验收。
+**M5c `/etc` 三方合并**（ADR-0017 的规则表；唯一会删 `/etc` 文件的代码路径），
+之后 M7 审计 + 验收（含真机 gate 第 6 条）。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的

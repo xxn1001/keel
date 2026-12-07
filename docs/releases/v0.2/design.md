@@ -20,7 +20,7 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 | # | 检查 | 期望 |
 |---|---|---|
 | 1 | 安装 | 从 `recovery.cpio` 装到空盘，重启到登录（v0.1 已有，回归） |
-| 2 | 升级 | A → B，一条命令 + 一次重启，无人干预，到登录 |
+| 2 | 升级 | A → B：载荷放进 `/var/lib/keel/staging/` + `bootctl set-oneshot keel-update.efi` + 两次重启（进 update 条目、进新槽），recovery 里零交互，到登录 |
 | 3 | 回滚 | B 起不来时，计数到 0 自动回 A，不丢 `/etc`、`/var` |
 | 4 | 保留配置 | 升级前改过的 `/etc` 文件，升级后仍是改过的内容 |
 | 5 | 新默认值 | 升级前没改过的 `/etc` 文件，升级后跟新镜像一致 |
@@ -85,7 +85,7 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 out/
   images/            Buildroot 的车间：bzImage、rootfs.erofs、keel-install、
                      keel-update
-  payload/           本轮构建的自包含交付物，11 个文件
+  payload/           本轮构建的自包含交付物，12 个文件
   releases/<id>/     payload 的不可变快照（硬链接），带 build-id
 ```
 
@@ -109,14 +109,16 @@ Buildroot 的 `BR2_VERSION_EPOCH`（当前是 `1792683600`，2026-10-22），所
   - build-id 变了但 `<id>` 撞名（同一天、同一 commit、树脏过）时，目录名退化为
     `<id>-<build-id>`，旧目录原样保留；
   - 内容相同则重建出等价的目录（硬链接，不复制字节）。
-- `payload/` 的 11 个文件：`rootfs.erofs`、`bzImage`、`keel-install`（从 `images/`
+- `payload/` 的 12 个文件：`rootfs.erofs`、`bzImage`、`keel-install`（从 `images/`
   复制），`initrd.cpio`、`recovery.erofs`、`recovery.cpio`、`keel-a.efi`、
-  `keel-b.efi`、`keel-recovery.efi`（本机构建），`manifest.txt`、`release.txt`（元数据）。
-  `keel-recovery.efi` 是 kernel + `recovery.cpio`，cmdline **没有 `root=`**，
-  运行中的系统靠它 `bootctl set-oneshot` 进 recovery。
+  `keel-b.efi`、`keel-recovery.efi`、`keel-update.efi`（本机构建），`manifest.txt`、
+  `release.txt`（元数据）。
+  两个 recovery UKI 都是 kernel + `recovery.cpio`，cmdline **没有 `root=`**；
+  `keel-recovery.efi` 进 rescue shell，`keel-update.efi` 只多一个 `keel.mode=update`，
+  由它自动 stage 并重启进新槽。
   `keel-install` 是**复制**，不是移动——移走它会让下一次 `make` 的 post-image 失败。
 - `manifest.txt` 保持纯校验格式 `<sha256>  <bytes>  <name>`（`sha256sum -c` 直接能跑，
-  安装器也按这个格式解析）；只覆盖 9 个产物，不含 `manifest.txt` 与 `release.txt` 自己
+  安装器也按这个格式解析）；只覆盖 10 个产物，不含 `manifest.txt` 与 `release.txt` 自己
   （否则循环）。
 - `release.txt` 一行一个 `key=value`：`build-id=`（`sha256(manifest.txt)` 前 12 位）、
   `version=`（`out/target/usr/lib/os-release` 的 `VERSION`）、`commit=`、`date=`（UTC）。
