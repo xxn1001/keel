@@ -14,6 +14,8 @@
 #include <unistd.h>
 
 #define DEFAULT_ESP "/mnt/esp"
+#define DEFAULT_STATE_DIR "/mnt/data/lib/keel"
+#define DEFAULT_EFIVARS "/sys/firmware/efi/efivars"
 #define DEFAULT_SYSTEM_DIR "/dev/system"
 #define UKI_TRIES 10
 
@@ -27,10 +29,13 @@ static const char *const payload_files[] = {
 struct ctx {
     const char *payload;
     const char *esp;
+    const char *state_dir;
     char active;
     char target;
     int dry_run;
+    int no_switch;
     unsigned timeout;
+    char boot_ok_path[PATH_MAX];
     char root_path[PATH_MAX];
     char active_root[PATH_MAX];
     char payload_rootfs[PATH_MAX];
@@ -43,15 +48,21 @@ struct ctx {
 static void usage(FILE *out)
 {
     fprintf(out,
-            "usage: %s stage --payload <dir> --active a|b "
-            "[--esp <dir>] [--dry-run] [--timeout <sec>]\n"
+            "usage: %s stage --payload <dir> [--active a|b] "
+            "[--state-dir <dir>]\n"
+            "       [--esp <dir>] [--dry-run] [--no-switch] "
+            "[--timeout <sec>]\n"
             "\n"
             "  --payload directory with rootfs.erofs, keel-a.efi, "
             "keel-b.efi, manifest.txt\n"
-            "  --active  slot the system booted from: a or b\n"
+            "  --active  slot the system booted from: a or b "
+            "(default: boot-ok)\n"
+            "  --state-dir directory with boot-ok (default " DEFAULT_STATE_DIR
+            ")\n"
             "  --esp     ESP mount point (default " DEFAULT_ESP ")\n"
             "  --dry-run print the plan and exit without writing\n"
-            "  --timeout seconds reserved for the stage (default 60)\n",
+            "  --no-switch write root and UKI without bootctl set-oneshot\n"
+            "  --timeout seconds to wait for bootctl (default 60)\n",
             keel_progname());
 }
 
@@ -92,6 +103,53 @@ static int parse_timeout(const char *text, unsigned *timeout)
         return -1;
     *timeout = (unsigned)value;
     return 0;
+}
+
+static int active_from_boot_ok(struct ctx *ctx)
+{
+    char line[PATH_MAX];
+    char *token;
+    char *save = NULL;
+    char slot = '\0';
+    FILE *fp;
+
+    snprintf(ctx->boot_ok_path, sizeof(ctx->boot_ok_path), "%s/boot-ok",
+             ctx->state_dir);
+    fp = fopen(ctx->boot_ok_path, "r");
+    if (fp == NULL)
+        goto fail;
+    if (fgets(line, sizeof(line), fp) == NULL) {
+        fclose(fp);
+        goto fail;
+    }
+    fclose(fp);
+    for (token = strtok_r(line, " \t\r\n", &save); token != NULL;
+         token = strtok_r(NULL, " \t\r\n", &save)) {
+        char value;
+
+        if (strcmp(token, "slot=a") == 0)
+            value = 'a';
+        else if (strcmp(token, "slot=b") == 0)
+            value = 'b';
+        else
+            continue;
+        if (slot != '\0')
+            goto fail;
+        slot = value;
+    }
+    if (slot == '\0')
+        goto fail;
+    ctx->active = slot;
+    return 0;
+fail:
+    keel_err("cannot determine the active slot: give --active or make %s "
+             "readable", ctx->boot_ok_path);
+    return -1;
+}
+
+static int resolve_active(struct ctx *ctx)
+{
+    return ctx->active != '\0' ? 0 : active_from_boot_ok(ctx);
 }
 
 static int check_magic(const char *path, off_t offset,
@@ -288,13 +346,49 @@ static int write_uki(struct ctx *ctx)
     return 0;
 }
 
+static int switch_oneshot(struct ctx *ctx)
+{
+    const char *efivars = getenv("KEEL_EFIVARS");
+    char esp_option[PATH_MAX + 16];
+    char entry[64];
+    char *argv[] = { "bootctl", esp_option, "set-oneshot", entry, NULL };
+    int rc;
+
+    if (snprintf(esp_option, sizeof(esp_option), "--esp-path=%s", ctx->esp) >=
+        (int)sizeof(esp_option)) {
+        keel_err("ESP path is too long: %s", ctx->esp);
+        return -1;
+    }
+    snprintf(entry, sizeof(entry), "keel-%c+%d.efi", ctx->target, UKI_TRIES);
+    if (ctx->dry_run) {
+        keel_print_argv("plan", argv);
+        return 0;
+    }
+    if (efivars == NULL || *efivars == '\0')
+        efivars = DEFAULT_EFIVARS;
+    if (!keel_path_is_mounted(efivars)) {
+        keel_err("efivarfs is not mounted: %s", efivars);
+        return -1;
+    }
+    keel_print_argv("exec", argv);
+    rc = keel_run_timeout(argv, ctx->timeout);
+    if (rc != 0) {
+        keel_err("bootctl set-oneshot failed with status %d", rc);
+        return -1;
+    }
+    keel_log("switch: oneshot keel-%c+%d.efi", ctx->target, UKI_TRIES);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const struct option options[] = {
         { "payload", required_argument, NULL, 'p' },
         { "active", required_argument, NULL, 'a' },
+        { "state-dir", required_argument, NULL, 's' },
         { "esp", required_argument, NULL, 'e' },
         { "dry-run", no_argument, NULL, 'n' },
+        { "no-switch", no_argument, NULL, 'N' },
         { "timeout", required_argument, NULL, 't' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
@@ -340,8 +434,14 @@ int main(int argc, char **argv)
         case 'e':
             ctx.esp = optarg;
             break;
+        case 's':
+            ctx.state_dir = optarg;
+            break;
         case 'n':
             ctx.dry_run = 1;
+            break;
+        case 'N':
+            ctx.no_switch = 1;
             break;
         case 't':
             if (parse_timeout(optarg, &ctx.timeout) < 0) {
@@ -357,10 +457,14 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (optind != argc || ctx.payload == NULL || ctx.active == '\0') {
+    if (optind != argc || ctx.payload == NULL) {
         usage(stderr);
         return 2;
     }
+    if (ctx.state_dir == NULL)
+        ctx.state_dir = DEFAULT_STATE_DIR;
+    if (resolve_active(&ctx) != 0)
+        return 2;
     ctx.target = ctx.active == 'a' ? 'b' : 'a';
     build_paths(&ctx);
 
@@ -381,12 +485,16 @@ int main(int argc, char **argv)
         keel_log("plan: root=%s bytes=%llu", ctx.root_path,
                  ctx.rootfs_size);
         keel_log("plan: uki=%s bytes=%llu", ctx.uki_path, ctx.uki_size);
+        if (!ctx.no_switch && switch_oneshot(&ctx) != 0)
+            return 1;
         return 0;
     }
 
     if (keel_write_image(ctx.payload_rootfs, ctx.root_path, NULL) != 0)
         return 1;
     if (write_uki(&ctx) != 0)
+        return 1;
+    if (!ctx.no_switch && switch_oneshot(&ctx) != 0)
         return 1;
     keel_log("stage: complete target=%c", ctx.target);
     return 0;

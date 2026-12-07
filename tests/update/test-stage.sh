@@ -20,7 +20,27 @@ test_err=
 
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 mkdir -p "$test_tmp" "$system_dir" "$esp"
-unset KEEL_MOUNTINFO
+
+fake_bin="$test_tmp/bin"
+mkdir -p "$fake_bin"
+cat > "$fake_bin/bootctl" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$BOOTCTL_LOG"
+exit "${BOOTCTL_EXIT:-0}"
+EOF
+chmod +x "$fake_bin/bootctl"
+PATH="$fake_bin:$PATH"
+export PATH
+
+efivars="$test_tmp/efivars"
+mkdir -p "$efivars"
+efivars_real=$(realpath "$efivars")
+printf '36 25 0:32 / %s rw - efivarfs efivarfs rw\n' "$efivars_real" \
+    > "$test_tmp/mountinfo"
+KEEL_EFIVARS="$efivars"
+KEEL_MOUNTINFO="$test_tmp/mountinfo"
+BOOTCTL_LOG="$test_tmp/bootctl.log"
+export KEEL_EFIVARS KEEL_MOUNTINFO BOOTCTL_LOG
 
 make_payload() {
     _dir=$1
@@ -47,6 +67,7 @@ reset_system() {
 }
 
 run_stage() {
+    : > "$BOOTCTL_LOG"
     test_status=0
     if "$KEEL_UPDATE_BIN" "$@" >"$out_file" 2>"$err_file"; then
         test_status=0
@@ -104,6 +125,8 @@ assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
     "success root prefix"
 assert_same "$payload/keel-b.efi" "$esp/EFI/Linux/keel-b+10.efi" \
     "success UKI"
+assert_contains "$(cat "$BOOTCTL_LOG")" \
+    "--esp-path=$esp set-oneshot keel-b+10.efi" "success bootctl"
 assert_eq "$active_hash" "$(sha256sum "$system_dir/root_a" | cut -d' ' -f1)" \
     "success: active root_a unchanged"
 root_mtime=$(stat -c %y "$system_dir/root_b")
@@ -130,6 +153,8 @@ assert_prefix "$payload/rootfs.erofs" "$system_dir/root_a" "$rootfs_size" \
     "active b root prefix"
 assert_same "$payload/keel-a.efi" "$esp/EFI/Linux/keel-a+10.efi" \
     "active b UKI"
+assert_contains "$(cat "$BOOTCTL_LOG")" \
+    "--esp-path=$esp set-oneshot keel-a+10.efi" "active b bootctl"
 assert_eq "$root_b_hash" "$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)" \
     "active b: root_b unchanged"
 
@@ -254,8 +279,8 @@ assert_snapshot "one-byte-short"
 reset_system
 real_target=$(realpath "$system_dir/root_b")
 printf '36 25 0:32 / %s rw - ext4 /dev/loop0 rw\n' "$real_target" \
-    > "$test_tmp/mountinfo"
-KEEL_MOUNTINFO="$test_tmp/mountinfo"
+    > "$test_tmp/mountinfo-target"
+KEEL_MOUNTINFO="$test_tmp/mountinfo-target"
 export KEEL_MOUNTINFO
 snapshot
 run_stage stage --payload "$payload" --active a --esp "$esp"
@@ -263,7 +288,9 @@ assert_status 3 "$test_status" "mounted target status"
 assert_contains "$test_err" "target LV is mounted: $system_dir/root_b" \
     "mounted target message"
 assert_snapshot "mounted target"
-unset KEEL_MOUNTINFO
+# Restore the efivarfs fixture so later switching cases see it mounted.
+KEEL_MOUNTINFO="$test_tmp/mountinfo"
+export KEEL_MOUNTINFO
 
 # 9. Missing ESP directory.
 reset_system
@@ -300,5 +327,131 @@ assert_not_exists "$esp/EFI/Linux/keel-b+10.efi.tmp" \
 if [ ! -d "$esp/EFI/Linux/keel-b+10.efi" ]; then
     test_fail "UKI rename failure: old target directory removed"
 fi
+
+# 12. --active omitted: read slot=a from <state-dir>/boot-ok.
+reset_system
+state="$test_tmp/state"
+mkdir -p "$state"
+printf '2026-12-07T00:00:00Z slot=a boot_id=test\n' > "$state/boot-ok"
+run_stage stage --payload "$payload" --state-dir "$state" --esp "$esp"
+assert_status 0 "$test_status" "boot-ok slot=a status"
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
+    "boot-ok slot=a root prefix"
+assert_same "$payload/keel-b.efi" "$esp/EFI/Linux/keel-b+10.efi" \
+    "boot-ok slot=a UKI"
+assert_contains "$(cat "$BOOTCTL_LOG")" \
+    "--esp-path=$esp set-oneshot keel-b+10.efi" "boot-ok slot=a bootctl"
+assert_contains "$test_out" "stage: complete target=b" \
+    "boot-ok slot=a completion"
+
+# 13. boot-ok missing: exit 2, no writes, no bootctl.
+reset_system
+rm -rf "$state"
+mkdir -p "$state"
+snapshot
+run_stage stage --payload "$payload" --state-dir "$state" --esp "$esp"
+assert_status 2 "$test_status" "missing boot-ok status"
+assert_contains "$test_err" "--active" "missing boot-ok --active hint"
+assert_contains "$test_err" "boot-ok" "missing boot-ok path"
+assert_snapshot "missing boot-ok"
+assert_empty "$(cat "$BOOTCTL_LOG")" "missing boot-ok bootctl log"
+
+# 14. boot-ok malformed: slot=x or no slot token.
+for bad_boot_ok in 'slot=x' 'boot_id=test' 'slot=a slot=b'; do
+    reset_system
+    mkdir -p "$state"
+    printf '2026-12-07T00:00:00Z %s\n' "$bad_boot_ok" > "$state/boot-ok"
+    snapshot
+    run_stage stage --payload "$payload" --state-dir "$state" --esp "$esp"
+    assert_status 2 "$test_status" "malformed boot-ok ($bad_boot_ok) status"
+    assert_contains "$test_err" "--active" \
+        "malformed boot-ok ($bad_boot_ok) --active hint"
+    assert_contains "$test_err" "boot-ok" \
+        "malformed boot-ok ($bad_boot_ok) path"
+    assert_snapshot "malformed boot-ok ($bad_boot_ok)"
+    assert_empty "$(cat "$BOOTCTL_LOG")" \
+        "malformed boot-ok ($bad_boot_ok) bootctl log"
+done
+
+# 15. Dry-run with --active omitted prints the planned set-oneshot.
+reset_system
+mkdir -p "$state"
+printf '2026-12-07T00:00:00Z slot=a boot_id=test\n' > "$state/boot-ok"
+before_hash=$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)
+run_stage stage --payload "$payload" --state-dir "$state" --esp "$esp" \
+    --dry-run
+assert_status 0 "$test_status" "boot-ok dry-run status"
+assert_contains "$test_out" "plan: active=a target=b" "boot-ok dry-run plan"
+assert_contains "$test_out" \
+    "plan: bootctl --esp-path=$esp set-oneshot keel-b+10.efi" \
+    "boot-ok dry-run bootctl plan"
+assert_eq "$before_hash" "$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)" \
+    "boot-ok dry-run: root_b unchanged"
+assert_not_exists "$esp/EFI/Linux/keel-b+10.efi" \
+    "boot-ok dry-run: ESP UKI created"
+assert_empty "$(cat "$BOOTCTL_LOG")" "boot-ok dry-run bootctl log"
+
+# 16. --no-switch never runs bootctl, even when the fake would fail.
+reset_system
+BOOTCTL_EXIT=99
+export BOOTCTL_EXIT
+run_stage stage --payload "$payload" --active a --esp "$esp" --no-switch
+unset BOOTCTL_EXIT
+assert_status 0 "$test_status" "no-switch status"
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
+    "no-switch root prefix"
+assert_same "$payload/keel-b.efi" "$esp/EFI/Linux/keel-b+10.efi" \
+    "no-switch UKI"
+assert_empty "$(cat "$BOOTCTL_LOG")" "no-switch bootctl log"
+assert_contains "$test_out" "stage: complete target=b" "no-switch completion"
+
+# 17. efivarfs not mounted: exit 1 after the writes, no bootctl.
+reset_system
+printf '36 25 0:32 / /run rw - tmpfs tmpfs rw\n' \
+    > "$test_tmp/mountinfo-noefi"
+KEEL_MOUNTINFO="$test_tmp/mountinfo-noefi"
+export KEEL_MOUNTINFO
+run_stage stage --payload "$payload" --active a --esp "$esp"
+assert_status 1 "$test_status" "missing efivarfs status"
+assert_contains "$test_err" "efivarfs" "missing efivarfs message"
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
+    "missing efivarfs root write"
+assert_same "$payload/keel-b.efi" "$esp/EFI/Linux/keel-b+10.efi" \
+    "missing efivarfs UKI write"
+assert_empty "$(cat "$BOOTCTL_LOG")" "missing efivarfs bootctl log"
+KEEL_MOUNTINFO="$test_tmp/mountinfo"
+export KEEL_MOUNTINFO
+
+# 18. bootctl failure: exit 1, no completion, writes already done.
+reset_system
+BOOTCTL_EXIT=1
+export BOOTCTL_EXIT
+run_stage stage --payload "$payload" --active a --esp "$esp"
+unset BOOTCTL_EXIT
+assert_status 1 "$test_status" "bootctl failure status"
+assert_contains "$(cat "$BOOTCTL_LOG")" \
+    "--esp-path=$esp set-oneshot keel-b+10.efi" "bootctl failure invoked"
+case "$test_out" in
+    *"stage: complete"*)
+        test_fail "bootctl failure: reported stage complete"
+        ;;
+esac
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
+    "bootctl failure root write"
+assert_same "$payload/keel-b.efi" "$esp/EFI/Linux/keel-b+10.efi" \
+    "bootctl failure UKI write"
+
+# 19. Dry-run with --no-switch has no bootctl plan line.
+reset_system
+run_stage stage --payload "$payload" --active a --esp "$esp" \
+    --dry-run --no-switch
+assert_status 0 "$test_status" "dry-run no-switch status"
+assert_contains "$test_out" "plan: active=a target=b" \
+    "dry-run no-switch active plan"
+case "$test_out" in
+    *"plan: bootctl"*)
+        test_fail "dry-run no-switch: printed a bootctl plan"
+        ;;
+esac
 
 test_finish test-stage

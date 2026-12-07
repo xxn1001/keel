@@ -31,7 +31,8 @@ cleanup() {
         "${payload_dir}/recovery.erofs.tmp."* 2>/dev/null || :
     rm -f "${payload_dir}/keel-a.efi.tmp."* \
         "${payload_dir}/keel-b.efi.tmp."* \
-        "${payload_dir}/keel-recovery.efi.tmp."* 2>/dev/null || :
+        "${payload_dir}/keel-recovery.efi.tmp."* \
+        "${payload_dir}/keel-update.efi.tmp."* 2>/dev/null || :
     if [ -n "$backup_dir" ] && [ -e "$backup_dir" ]; then
         if [ -e "$dest_dir" ]; then
             rm -rf "$backup_dir" 2>/dev/null || :
@@ -53,7 +54,7 @@ prune_retired_images() {
     rm -f "${images_dir}/initrd.cpio" "${images_dir}/recovery.erofs" \
         "${images_dir}/recovery.cpio" "${images_dir}/keel-a.efi" \
         "${images_dir}/keel-b.efi" "${images_dir}/keel-recovery.efi" \
-        "${images_dir}/manifest.txt"
+        "${images_dir}/keel-update.efi" "${images_dir}/manifest.txt"
     rm -rf "${images_dir}/efi-part"
     config="${repo_dir}/out/.config"
     if ! { [ -f "$config" ] && \
@@ -126,6 +127,12 @@ fi
 "${repo_dir}/tools/mkuki.sh" --initrd "${payload_dir}/recovery.cpio" \
     --cmdline 'console=tty0 console=ttyS0,115200 panic=-1' \
     --output "${payload_dir}/keel-recovery.efi"
+# The update entry shares the recovery initrd and kernel; only the cmdline
+# differs, so recovery init runs "keel-update stage" and reboots into the
+# other slot.
+"${repo_dir}/tools/mkuki.sh" --initrd "${payload_dir}/recovery.cpio" \
+    --cmdline 'console=tty0 console=ttyS0,115200 panic=-1 keel.mode=update' \
+    --output "${payload_dir}/keel-update.efi"
 
 # The payload must never share an inode with out/images: Buildroot's install
 # and ukify rewrite their outputs in place.
@@ -139,7 +146,8 @@ manifest_tmp="${tmp_prefix}.manifest.txt"
 rm -f "$manifest_tmp"
 {
     for name in bzImage initrd.cpio rootfs.erofs recovery.erofs \
-        recovery.cpio keel-a.efi keel-b.efi keel-recovery.efi keel-install; do
+        recovery.cpio keel-a.efi keel-b.efi keel-recovery.efi \
+        keel-update.efi keel-install; do
         file="${payload_dir}/${name}"
         test -f "$file" || {
             echo "post-image: missing ${file}" >&2
@@ -221,8 +229,8 @@ mkdir -p "$releases_dir"
 rm -rf "$tmp_dir"
 mkdir "$tmp_dir"
 for name in bzImage initrd.cpio rootfs.erofs recovery.erofs recovery.cpio \
-    keel-a.efi keel-b.efi keel-recovery.efi keel-install manifest.txt \
-    release.txt; do
+    keel-a.efi keel-b.efi keel-recovery.efi keel-update.efi keel-install \
+    manifest.txt release.txt; do
     test -f "${payload_dir}/${name}" || {
         echo "post-image: missing ${payload_dir}/${name}" >&2
         exit 1
