@@ -44,13 +44,25 @@ depends: [F-001, F-002, F-004, F-015, F-005]
 | 版本 | 内容 |
 |---|---|
 | v0.1 | 非交互最小版：`--disk` + `--source`、`--dry-run`、区分退出码。够 CI 和本地测试用 |
-| v0.2 | `--list` 与手动安装；见 [releases/v0.2](../releases/v0.2/design.md) M4 |
+| v0.2 | recovery 带 `lsblk`；文档写手动安装的判断流程（**不做** `--list`）；见 [releases/v0.2](../releases/v0.2/design.md) M4 |
 | v0.3 | 交互确认、进度输出、从 U 盘自动找载荷、失败后清理提示 |
 
 ## 3. User-visible behavior
 
 - 从 recovery 的 `install` 模式启动（`keel.mode=install`），跑
   `keel-install --source /mnt/usb --disk /dev/vdX`，完成后重启，目标盘能启动。
+- 手动安装（不知道装哪块盘时）在 recovery shell 里按下面走：
+
+  ```text
+  lsblk -d -o NAME,SIZE,MODEL          # 整盘、大小、型号；loop/ram/dm 不显示
+  sfdisk -d /dev/vdX                   # 没有分区表才算空盘
+  blkid /dev/vdX*                      # 没有文件系统
+  vgs                                  # 没有重名的 VG
+  keel-install --source /mnt/usb --disk /dev/vdX --dry-run
+  ```
+
+  枚举块设备是现成工具的事：安装器**不提供** `--list` 子命令。
+  旧 recovery 里没有 `lsblk` 时用 `sfdisk -l`，信息一样。
 - 首启进入登录；`/etc`、`/var`、`/home` 持久。
 - `bootctl list` 有 A/B/recovery。
 - 目标盘不是当前系统盘；已挂载/非块设备/容量不足时拒绝。
