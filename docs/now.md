@@ -31,8 +31,9 @@
 
 ## 下一步
 
-**M7 审计 + 验收**：七个 lens 各跑一遍，然后按 gate 六条出一份验收证据；
-第 6 条要真机 U 盘装一次 + 升级一次。
+**M7 审计 + 验收**：第一轮审计正在进行——七个 lens 只审 v0.2 增量，外加一个 ignition
+对比 lens（不受增量限制）。两轮：第一轮的 blocker/major 清零后才进第二轮。
+gate 第 6 条（真机 U 盘装一次 + 升级一次）由维护者在那台机器上自己跑。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
@@ -47,5 +48,6 @@
 - ESP 上可能残留 `keel-<slot>+N-1.efi` 这类计数条目（v0.2 的 E2 里见过一次）；
   需要审计确认它会不会越积越多。
 - 连续两次更新（A→B→A）还没测过；bless 重命名覆盖旧条目的行为只有理论推导。
+- `keel-update status` 推迟到 v0.3（[ADR-0006](decisions/ADR-0006-update-rollback.md) errata）。
 - 镜像里没有 `sshd`（A-008 仍未验证）。
 - `gdisk` 和 `BR2_TOOLCHAIN_BUILDROOT_CXX` 还在，安装器已不用 `sgdisk`，可以清掉。
