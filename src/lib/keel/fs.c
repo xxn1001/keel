@@ -300,7 +300,7 @@ int keel_write_image(const char *source, const char *target,
         keel_err("cannot open %s: %s", source, strerror(errno));
         return -1;
     }
-    out = open(target, O_WRONLY);
+    out = open(target, O_WRONLY | O_SYNC);
     if (out < 0) {
         keel_err("cannot open %s: %s", target, strerror(errno));
         close(in);

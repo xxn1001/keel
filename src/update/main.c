@@ -32,6 +32,7 @@ struct ctx {
     int dry_run;
     unsigned timeout;
     char root_path[PATH_MAX];
+    char active_root[PATH_MAX];
     char payload_rootfs[PATH_MAX];
     char payload_uki[PATH_MAX];
     char uki_path[PATH_MAX];
@@ -62,6 +63,8 @@ static void build_paths(struct ctx *ctx)
         system_dir = DEFAULT_SYSTEM_DIR;
     snprintf(ctx->root_path, sizeof(ctx->root_path), "%s/root_%c",
              system_dir, ctx->target);
+    snprintf(ctx->active_root, sizeof(ctx->active_root), "%s/root_%c",
+             system_dir, ctx->active);
     snprintf(ctx->payload_rootfs, sizeof(ctx->payload_rootfs),
              "%s/rootfs.erofs", ctx->payload);
     snprintf(ctx->payload_uki, sizeof(ctx->payload_uki), "%s/keel-%c.efi",
@@ -146,10 +149,27 @@ static int validate_payload(struct ctx *ctx)
     return 0;
 }
 
+static int same_storage(const char *a, const char *b)
+{
+    struct stat sa;
+    struct stat sb;
+
+    if (stat(a, &sa) < 0 || stat(b, &sb) < 0)
+        return 0;
+    if (S_ISBLK(sa.st_mode) || S_ISBLK(sb.st_mode))
+        return S_ISBLK(sa.st_mode) && S_ISBLK(sb.st_mode) &&
+               sa.st_rdev == sb.st_rdev;
+    return sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
 static int validate_target(struct ctx *ctx)
 {
     unsigned long long lv_size;
 
+    if (same_storage(ctx->active_root, ctx->root_path)) {
+        keel_err("target LV aliases the active slot: %s", ctx->root_path);
+        return 3;
+    }
     if (access(ctx->root_path, F_OK) < 0) {
         keel_err("target LV is missing: %s", ctx->root_path);
         return 3;
@@ -200,9 +220,26 @@ static int validate_esp(struct ctx *ctx)
     return 0;
 }
 
+static int sync_dir(const char *path)
+{
+    int fd = open(path, O_RDONLY | O_DIRECTORY);
+    int rc;
+
+    if (fd < 0) {
+        keel_err("cannot open %s: %s", path, strerror(errno));
+        return -1;
+    }
+    rc = fsync(fd);
+    if (rc < 0)
+        keel_err("fsync %s: %s", path, strerror(errno));
+    close(fd);
+    return rc < 0 ? -1 : 0;
+}
+
 static int write_uki(struct ctx *ctx)
 {
     char dir[PATH_MAX];
+    char efi_dir[PATH_MAX];
     char tmp[PATH_MAX];
     int fd;
 
@@ -242,6 +279,10 @@ static int write_uki(struct ctx *ctx)
         unlink(tmp);
         return -1;
     }
+    snprintf(efi_dir, sizeof(efi_dir), "%s/EFI", ctx->esp);
+    if (sync_dir(dir) < 0 || sync_dir(efi_dir) < 0 ||
+        sync_dir(ctx->esp) < 0)
+        return -1;
     keel_log("write: %s -> %s (%llu bytes)", ctx->payload_uki,
              ctx->uki_path, ctx->uki_size);
     return 0;

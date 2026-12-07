@@ -69,6 +69,27 @@ assert_prefix() {
     fi
 }
 
+snapshot() {
+    sha256sum "$system_dir/root_a" "$system_dir/root_b" \
+        > "$test_tmp/snapshot" 2>/dev/null || true
+    if [ -d "$esp" ]; then
+        find "$esp" -type f -exec sha256sum {} + 2>/dev/null \
+            >> "$test_tmp/snapshot" || true
+    fi
+}
+
+assert_snapshot() {
+    sha256sum "$system_dir/root_a" "$system_dir/root_b" \
+        > "$test_tmp/snapshot2" 2>/dev/null || true
+    if [ -d "$esp" ]; then
+        find "$esp" -type f -exec sha256sum {} + 2>/dev/null \
+            >> "$test_tmp/snapshot2" || true
+    fi
+    if ! cmp -s "$test_tmp/snapshot" "$test_tmp/snapshot2"; then
+        test_fail "$1: target/ESP changed on a rejection path"
+    fi
+}
+
 make_payload "$payload"
 rootfs_size=$(stat -c %s "$payload/rootfs.erofs")
 uki_size=$(stat -c %s "$payload/keel-b.efi")
@@ -100,6 +121,18 @@ if [ -z "$root_line" ] || [ -z "$uki_line" ] || \
     test_fail "success: root write log does not precede UKI write log"
 fi
 
+# 1b. Active b writes A and keel-a, leaving B untouched.
+reset_system
+root_b_hash=$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)
+run_stage stage --payload "$payload" --active b --esp "$esp"
+assert_status 0 "$test_status" "active b status"
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_a" "$rootfs_size" \
+    "active b root prefix"
+assert_same "$payload/keel-a.efi" "$esp/EFI/Linux/keel-a+10.efi" \
+    "active b UKI"
+assert_eq "$root_b_hash" "$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)" \
+    "active b: root_b unchanged"
+
 # 2. Dry-run: plan printed, no writes, no directory creation.
 reset_system
 before_hash=$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)
@@ -121,6 +154,7 @@ big_payload="$test_tmp/payload-big"
 make_payload "$big_payload"
 truncate -s $((64 * 1024 * 1024 + 1)) "$big_payload/rootfs.erofs"
 reset_system
+snapshot
 before_hash=$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)
 run_stage stage --payload "$big_payload" --active a --esp "$esp"
 assert_status 2 "$test_status" "oversized rootfs status"
@@ -129,40 +163,49 @@ assert_contains "$test_err" \
     "oversized rootfs message"
 assert_eq "$before_hash" "$(sha256sum "$system_dir/root_b" | cut -d' ' -f1)" \
     "oversized rootfs: target unchanged"
+assert_snapshot "oversized rootfs"
 
 # 4. Missing target UKI in the payload.
 missing_payload="$test_tmp/payload-missing"
 make_payload "$missing_payload"
 rm -f "$missing_payload/keel-b.efi"
+snapshot
 run_stage stage --payload "$missing_payload" --active a --esp "$esp"
 assert_status 2 "$test_status" "missing payload file status"
 assert_contains "$test_err" \
     "payload is missing keel-b.efi: $missing_payload" \
     "missing payload file message"
+assert_snapshot "missing payload file"
 
 # 5. Bad erofs magic and bad PE magic.
 bad_erofs="$test_tmp/payload-bad-erofs"
 make_payload "$bad_erofs"
 printf 'XXXX' | dd of="$bad_erofs/rootfs.erofs" bs=1 seek=1024 \
     conv=notrunc 2>/dev/null
+snapshot
 run_stage stage --payload "$bad_erofs" --active a --esp "$esp"
 assert_status 2 "$test_status" "bad erofs magic status"
 assert_contains "$test_err" "not a usable image: $bad_erofs/rootfs.erofs" \
     "bad erofs magic message"
+assert_snapshot "bad erofs magic"
 
 bad_pe="$test_tmp/payload-bad-pe"
 make_payload "$bad_pe"
 printf 'no' > "$bad_pe/keel-a.efi"
+snapshot
 run_stage stage --payload "$bad_pe" --active a --esp "$esp"
 assert_status 2 "$test_status" "bad PE magic status"
 assert_contains "$test_err" "not a usable image: $bad_pe/keel-a.efi" \
     "bad PE magic message"
+assert_snapshot "bad PE magic"
 
 # 6. Invalid active slot.
 reset_system
+snapshot
 run_stage stage --payload "$payload" --active z --esp "$esp"
 assert_status 2 "$test_status" "invalid active status"
 assert_contains "$test_err" "invalid --active: z" "invalid active message"
+assert_snapshot "invalid active"
 
 # 7. Missing target LV.
 system_missing="$test_tmp/system-missing"
@@ -178,6 +221,35 @@ assert_contains "$test_err" \
 KEEL_SYSTEM_DIR="$system_dir"
 export KEEL_SYSTEM_DIR
 
+# 7b. Target aliases the active slot.
+reset_system
+rm -f "$system_dir/root_b"
+ln -s root_a "$system_dir/root_b"
+active_hash=$(sha256sum "$system_dir/root_a" | cut -d' ' -f1)
+snapshot
+run_stage stage --payload "$payload" --active a --esp "$esp"
+assert_status 3 "$test_status" "aliased target status"
+assert_contains "$test_err" "aliases the active slot" \
+    "aliased target message"
+assert_eq "$active_hash" "$(sha256sum "$system_dir/root_a" | cut -d' ' -f1)" \
+    "aliased target: active root unchanged"
+assert_snapshot "aliased target"
+
+# 7c. Exact fit succeeds; one byte short is rejected.
+reset_system
+truncate -s "$rootfs_size" "$system_dir/root_b"
+run_stage stage --payload "$payload" --active a --esp "$esp"
+assert_status 0 "$test_status" "exact-fit status"
+assert_prefix "$payload/rootfs.erofs" "$system_dir/root_b" "$rootfs_size" \
+    "exact-fit root prefix"
+reset_system
+truncate -s $((rootfs_size - 1)) "$system_dir/root_b"
+snapshot
+run_stage stage --payload "$payload" --active a --esp "$esp"
+assert_status 2 "$test_status" "one-byte-short status"
+assert_contains "$test_err" "does not fit" "one-byte-short message"
+assert_snapshot "one-byte-short"
+
 # 8. Mounted target LV via a fake mountinfo.
 reset_system
 real_target=$(realpath "$system_dir/root_b")
@@ -185,29 +257,35 @@ printf '36 25 0:32 / %s rw - ext4 /dev/loop0 rw\n' "$real_target" \
     > "$test_tmp/mountinfo"
 KEEL_MOUNTINFO="$test_tmp/mountinfo"
 export KEEL_MOUNTINFO
+snapshot
 run_stage stage --payload "$payload" --active a --esp "$esp"
 assert_status 3 "$test_status" "mounted target status"
 assert_contains "$test_err" "target LV is mounted: $system_dir/root_b" \
     "mounted target message"
+assert_snapshot "mounted target"
 unset KEEL_MOUNTINFO
 
 # 9. Missing ESP directory.
 reset_system
 esp_missing="$test_tmp/esp-missing"
 rm -rf "$esp_missing"
+snapshot
 run_stage stage --payload "$payload" --active a --esp "$esp_missing"
 assert_status 3 "$test_status" "missing ESP status"
 assert_contains "$test_err" "ESP directory is missing: $esp_missing" \
     "missing ESP message"
+assert_snapshot "missing ESP"
 
 # 10. Invalid timeouts.
 reset_system
 for bad_timeout in 0 abc 86401; do
+    snapshot
     run_stage stage --payload "$payload" --active a --esp "$esp" \
         --timeout "$bad_timeout"
     assert_status 2 "$test_status" "invalid timeout $bad_timeout status"
     assert_contains "$test_err" "timeout" \
         "invalid timeout $bad_timeout message"
+    assert_snapshot "invalid timeout $bad_timeout"
 done
 
 # 11. UKI rename failure after a successful root write.
