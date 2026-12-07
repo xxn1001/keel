@@ -25,11 +25,14 @@
   **M5b-2 已完成**：`keel-update.efi` 进 update 模式，recovery 自动 stage、切到新槽、重启，
   失败留在 shell；gate 第 2 条的完整链路在 QEMU 上跑通
   （证据 [`evidence/2026-12-07-m5b2-switch.md`](evidence/2026-12-07-m5b2-switch.md)）。
+  **M5c 已完成**：`/etc` 三方合并，用户改动保留、未改的默认值更新、冲突落
+  `/var/lib/keel/etc-conflicts/`，gate 第 4、5 条在 QEMU 上跑通
+  （证据 [`evidence/2026-12-07-m5c-etc-merge.md`](evidence/2026-12-07-m5c-etc-merge.md)）。
 
 ## 下一步
 
-**M5c `/etc` 三方合并**（ADR-0017 的规则表；唯一会删 `/etc` 文件的代码路径），
-之后 M7 审计 + 验收（含真机 gate 第 6 条）。
+**M7 审计 + 验收**：七个 lens 各跑一遍，然后按 gate 六条出一份验收证据；
+第 6 条要真机 U 盘装一次 + 升级一次。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的
@@ -41,6 +44,8 @@
 
 ## 已知缺口（不影响 v0.1 使用）
 
-- 更新器不存在；recovery 自身的更新只能靠 U 盘。
+- ESP 上可能残留 `keel-<slot>+N-1.efi` 这类计数条目（v0.2 的 E2 里见过一次）；
+  需要审计确认它会不会越积越多。
+- 连续两次更新（A→B→A）还没测过；bless 重命名覆盖旧条目的行为只有理论推导。
 - 镜像里没有 `sshd`（A-008 仍未验证）。
 - `gdisk` 和 `BR2_TOOLCHAIN_BUILDROOT_CXX` 还在，安装器已不用 `sgdisk`，可以清掉。

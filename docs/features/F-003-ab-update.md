@@ -64,7 +64,8 @@ reboot                                  # 进新槽
 | `keel.mode=update` | recovery 的 init 按此分派，直接执行 `keel-update stage /mnt/data/lib/keel/staging` |
 | `/dev/system/root_a` / `root_b` | 目标 LV 标准路径 |
 | `/boot/EFI/Linux/keel-<slot>+10.efi` | 候选 UKI |
-| `keel-update stage --payload DIR --active a|b [--esp DIR] [--dry-run] [--timeout N]` | 写非激活 root LV 和对应 UKI；**不碰引导条目**（M5a） |
+| `keel-update stage --payload DIR --active a|b [--esp DIR] [--dry-run] [--timeout N]` | 写非激活 root LV、合并 `/etc`、写 UKI、切 oneshot（M5a/M5c/M5b） |
+| `keel-update etc-merge --old DIR --new DIR --live DIR [--conflicts DIR] [--log FILE] [--dry-run]` | 三方合并，可单独跑、可测试；冲突落 `<state-dir>/etc-conflicts`（M5c） |
 | `bootctl --esp-path=<esp> set-oneshot keel-<slot>+10.efi` | 一次性启动；entry id **带 `+10`**（M5b） |
 | `boot-complete.target` | 成功判据 |
 | `/var/lib/keel/staging/` | 载荷落地位置（运行中视角） |
@@ -129,6 +130,20 @@ LVM 说明：
 - `vgchange -ay system` 会激活两个 root；目标 active 但未挂载即可写。
 - 如果目标 LV 被挂载，拒绝。
 - 如果 VG 元数据/激活失败，更新器无法启动；由 recovery 处理。
+
+### 5.1a `/etc` 合并（M5c）
+
+`stage` 的顺序因此是 **写 root → 合并 `/etc` → 写 UKI → 切 oneshot**：合并失败就不写
+UKI，等于不切槽，最坏情况是留在旧系统。
+
+- 旧基线 A：挂**活动槽**的 root 到 `/mnt/old`（`ro`）；
+- 新基线 B：挂刚写完的目标槽到 `/mnt/new`（`ro`）；
+- 用户配置 C：挂 `/dev/system/etc` 到 `/mnt/etc`（`rw`）。
+- 规则与删除条件见 [ADR-0017](../decisions/ADR-0017-etc-baseline.md)（含 2026-12-07 的
+  errata：第二列是 C vs A）。冲突写进 `<state-dir>/etc-conflicts/`，一行一个动作写进
+  `<state-dir>/merge.log`。
+- 挂不上 A → **跳过**合并、继续更新（ADR 规则 7）；挂不上 B 或 C、或合并中途 I/O 出错 →
+  中止，不写 UKI。
 
 ### 5.2 成功/失败
 
