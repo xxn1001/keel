@@ -297,7 +297,7 @@ recovery 树同时是安装介质和更新执行环境（[ADR-0016](../decisions
 
 | 层 | 内容 | 谁写 |
 |---|---|---|
-| `out/images/` | `bzImage`、`rootfs.erofs`、`keel-install` | Buildroot |
+| `out/images/` | `bzImage`、`rootfs.erofs`、`keel-install`、`keel-update` | Buildroot |
 | `out/payload/` | 下表 10 个文件；本轮构建的自包含交付物 | post-image |
 | `out/releases/<id>/` | 同样 10 个文件的硬链接；不可变快照 | post-image |
 

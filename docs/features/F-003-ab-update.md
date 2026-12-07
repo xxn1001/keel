@@ -105,7 +105,7 @@ payload 目录就是构建产物里的 `out/releases/<id>/`（见
 
 ### 5.1 stage 顺序
 
-M5a 只做第 1-6 步，M5b 做第 7-8 步。M5a 里 `--active` 是**必填**；M5b 起可以省略，
+M5a 只做第 1-6 步（2026-12-05 已实现），M5b 做第 7-8 步。M5a 里 `--active` 是**必填**；M5b 起可以省略，
 按第 1 步从 `/var/lib/keel/boot-ok` 推断。
 
 1. 确定"当前可用槽"：读 `/mnt/data/lib/keel/boot-ok` 里的 `slot=`（[ADR-0015](../decisions/ADR-0015-boot-failure-contract.md)
