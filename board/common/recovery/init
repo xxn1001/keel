@@ -28,6 +28,10 @@ done
 mode=rescue
 install_disk=
 install_source=
+update_data=/dev/disk/by-partlabel/data
+update_esp=/dev/disk/by-partlabel/esp
+update_payload=/mnt/data/lib/keel/staging
+update_state=/mnt/data/lib/keel
 cmdline=
 read -r cmdline < /proc/cmdline || true
 set -f
@@ -39,6 +43,10 @@ while [ "$#" -gt 0 ]; do
         keel.mode=*) mode=${1#keel.mode=} ;;
         keel.install.disk=*) install_disk=${1#keel.install.disk=} ;;
         keel.install.source=*) install_source=${1#keel.install.source=} ;;
+        keel.update.data=*) update_data=${1#keel.update.data=} ;;
+        keel.update.esp=*) update_esp=${1#keel.update.esp=} ;;
+        keel.update.payload=*) update_payload=${1#keel.update.payload=} ;;
+        keel.update.state=*) update_state=${1#keel.update.state=} ;;
     esac
     shift
 done
@@ -73,11 +81,81 @@ case "$mode" in
         exec /bin/sh
         ;;
     update)
-        if [ -x /sbin/keel-update ]; then
-            exec /sbin/keel-update
+        if [ ! -x /sbin/keel-update ]; then
+            echo "keel: error: keel-update not present" >&2
+            exec /bin/sh
         fi
-        echo "keel: error: keel-update not present" >&2
-        exec /bin/sh
+        echo "keel: activate system VG"
+        if vgchange --noudevsync -ay system; then
+            :
+        else
+            status=$?
+            echo "keel: error: cannot activate the system VG (status $status)" >&2
+            exec /bin/sh
+        fi
+        vgmknodes >/dev/null 2>&1 || true
+        echo "keel: mount data var at /mnt/data"
+        if mount -t btrfs -o rw,noatime,subvol=var "$update_data" \
+            /mnt/data; then
+            :
+        else
+            status=$?
+            echo "keel: error: cannot mount data var at /mnt/data (status $status)" >&2
+            exec /bin/sh
+        fi
+        echo "keel: mount ESP at /mnt/esp"
+        if mount -t vfat -o rw "$update_esp" /mnt/esp; then
+            :
+        else
+            status=$?
+            echo "keel: error: cannot mount ESP at /mnt/esp (status $status)" >&2
+            exec /bin/sh
+        fi
+        echo "keel: keel-update stage --payload $update_payload --esp /mnt/esp --state-dir $update_state"
+        if /sbin/keel-update stage --payload "$update_payload" --esp /mnt/esp \
+            --state-dir "$update_state"; then
+            target=
+            if [ -r "$update_state/boot-ok" ]; then
+                boot_ok=
+                read -r boot_ok < "$update_state/boot-ok" || true
+                slot=
+                ambiguous=0
+                set -f
+                # shellcheck disable=SC2086
+                for token in $boot_ok; do
+                    case "$token" in
+                        slot=a|slot=b)
+                            if [ -n "$slot" ]; then
+                                ambiguous=1
+                            fi
+                            slot=${token#slot=}
+                            ;;
+                    esac
+                done
+                set +f
+                if [ "$ambiguous" -eq 0 ] && [ -n "$slot" ]; then
+                    if [ "$slot" = a ]; then
+                        target=b
+                    else
+                        target=a
+                    fi
+                fi
+            fi
+            if [ -z "$target" ]; then
+                echo "keel: error: cannot determine the staged slot from $update_state/boot-ok" >&2
+                exec /bin/sh
+            fi
+            echo "keel: update staged, rebooting into $target"
+            sync
+            if ! reboot -f; then
+                echo "keel: error: reboot failed" >&2
+                exec /bin/sh
+            fi
+        else
+            status=$?
+            echo "keel: update failed with status $status" >&2
+            exec /bin/sh
+        fi
         ;;
     rescue)
         exec /bin/sh

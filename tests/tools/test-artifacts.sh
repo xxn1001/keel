@@ -27,6 +27,7 @@ recovery.cpio
 keel-a.efi
 keel-b.efi
 keel-recovery.efi
+keel-update.efi
 manifest.txt
 release.txt'
 manifest_names='bzImage
@@ -37,6 +38,7 @@ recovery.cpio
 keel-a.efi
 keel-b.efi
 keel-recovery.efi
+keel-update.efi
 keel-install'
 
 printf '%s\n' "$payload_names" | LC_ALL=C sort > "$test_tmp/payload.names"
@@ -73,7 +75,7 @@ check_manifest() {
         test_fail "$_label/manifest.txt: missing"
         return
     fi
-    assert_eq "9" "$(wc -l < "$_mf" | tr -d ' ')" "$_label manifest lines"
+    assert_eq "10" "$(wc -l < "$_mf" | tr -d ' ')" "$_label manifest lines"
     _n=0
     while IFS= read -r _line || [ -n "$_line" ]; do
         _n=$((_n + 1))
@@ -96,7 +98,7 @@ check_manifest() {
         assert_eq "$_sha" "$(sha256sum "$_file" | cut -d' ' -f1)" \
             "$_label sha256 of $_name"
     done < "$_mf"
-    assert_eq "9" "$_n" "$_label manifest lines parsed"
+    assert_eq "10" "$_n" "$_label manifest lines parsed"
 
     awk '{print $1"  "$3}' "$_mf" > "$test_tmp/check.sha"
     if ! (CDPATH='' cd -- "$_dir" && sha256sum -c "$test_tmp/check.sha") \
@@ -141,7 +143,7 @@ else
         "images must not contain rootfs.cpio"
 fi
 
-# 2. out/payload holds exactly the 11 self-contained delivery files.
+# 2. out/payload holds exactly the 12 self-contained delivery files.
 assert_layout "$payload" "payload"
 check_manifest "$payload" "payload"
 current_build_id=$(sha256sum "$manifest" | cut -c1-12)

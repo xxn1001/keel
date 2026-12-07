@@ -30,12 +30,14 @@ done
 printf 'MZ' > "$source_dir/keel-a.efi"
 printf 'MZ' > "$source_dir/keel-b.efi"
 printf 'MZ' > "$source_dir/keel-recovery.efi"
+printf 'MZ' > "$source_dir/keel-update.efi"
 {
     printf '%064d  1028  rootfs.erofs\n' 0
     printf '%064d  1028  recovery.erofs\n' 0
     printf '%064d  2  keel-a.efi\n' 0
     printf '%064d  2  keel-b.efi\n' 0
     printf '%064d  2  keel-recovery.efi\n' 0
+    printf '%064d  2  keel-update.efi\n' 0
 } > "$source_dir/manifest.txt"
 truncate -s 64G "$disk_64"
 truncate -s 16G "$disk_16"
@@ -129,6 +131,9 @@ assert_contains "$test_out" "keel-a.efi /mnt/esp/EFI/Linux/keel-a+10.efi" \
 assert_contains "$test_out" \
     "keel-recovery.efi /mnt/esp/EFI/Linux/keel-recovery.efi" \
     "ESP keel-recovery copy"
+assert_contains "$test_out" \
+    "keel-update.efi /mnt/esp/EFI/Linux/keel-update.efi" \
+    "ESP keel-update copy"
 assert_contains "$test_out" "default keel-a*" "ESP loader default"
 assert_contains "$test_out" "bootctl --esp-path=/mnt/esp install" \
     "ESP bootctl install"
@@ -204,6 +209,15 @@ assert_status 2 "$test_status" "missing recovery source status"
 assert_contains "$test_err" "keel-recovery.efi" "missing recovery source name"
 assert_empty "$test_out" "missing recovery source writes nothing"
 mv "$source_dir/keel-recovery.missing" "$source_dir/keel-recovery.efi"
+
+# A source tree without the update entry must fail the same way: exit 2,
+# name the missing file, and print no plan.
+mv "$source_dir/keel-update.efi" "$source_dir/keel-update.missing"
+run_install --disk "$disk_64" --source "$source_dir" --dry-run
+assert_status 2 "$test_status" "missing update source status"
+assert_contains "$test_err" "keel-update.efi" "missing update source name"
+assert_empty "$test_out" "missing update source writes nothing"
+mv "$source_dir/keel-update.missing" "$source_dir/keel-update.efi"
 
 printf 'not-a-pe' > "$source_dir/keel-a.efi"
 run_install --disk "$disk_64" --source "$source_dir" --dry-run
