@@ -19,12 +19,14 @@
   校验在写盘之前（证据 [`evidence/2026-12-05-m3-sizes.md`](evidence/2026-12-05-m3-sizes.md)）。
   **M5a 已完成**：`keel-update stage` 写非活动 root LV 和 UKI，不碰引导条目；
   recovery 树同时带上 `lsblk`（证据 [`evidence/2026-12-07-m5a-stage.md`](evidence/2026-12-07-m5a-stage.md)）。
+  **M5b-1 已完成**：ESP 上有 `keel-recovery.efi`（kernel + `recovery.cpio`，无 `root=`），
+  运行中的系统能 `bootctl set-oneshot` 进 recovery
+  （证据 [`evidence/2026-12-07-m5b1-recovery-efi.md`](evidence/2026-12-07-m5b1-recovery-efi.md)）。
 
 ## 下一步
 
-**M5b 切槽与 recovery 入口**：ESP 上要有 `keel-recovery.efi`（运行中的系统才能
-`bootctl set-oneshot keel-recovery` 请求进 recovery），`stage` 收尾要 `set-oneshot
-keel-<target>+10.efi`，recovery init 要分派 `keel.mode=update`。
+**M5b-2 切槽**：`keel-update.efi`（cmdline 带 `keel.mode=update`）、`stage` 收尾
+`set-oneshot keel-<target>+10.efi`、recovery init 分派 `keel.mode=update`（零交互）。
 之后 M5c `/etc` 三方合并、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 

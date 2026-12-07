@@ -94,7 +94,7 @@ make build
 检查：
 
 - `out/payload/` 的产物清单见 [`design/initrd.md`](design/initrd.md) §7.4；`manifest.txt`
-  必须覆盖那 8 个产物；`out/releases/<id>/` 里 `sha256sum -c` 必须全过。
+  必须覆盖那 9 个产物；`out/releases/<id>/` 里 `sha256sum -c` 必须全过。
   两条都由 `tests/tools/test-artifacts.sh` 检查（没有构建时 skip）。
 - `out/build/` 没有编译警告（`-Werror`）。
 - `make savedefconfig` 后 `configs/*_defconfig` 无 drift。
