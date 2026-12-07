@@ -29,11 +29,13 @@ for name in rootfs.erofs recovery.erofs; do
 done
 printf 'MZ' > "$source_dir/keel-a.efi"
 printf 'MZ' > "$source_dir/keel-b.efi"
+printf 'MZ' > "$source_dir/keel-recovery.efi"
 {
     printf '%064d  1028  rootfs.erofs\n' 0
     printf '%064d  1028  recovery.erofs\n' 0
     printf '%064d  2  keel-a.efi\n' 0
     printf '%064d  2  keel-b.efi\n' 0
+    printf '%064d  2  keel-recovery.efi\n' 0
 } > "$source_dir/manifest.txt"
 truncate -s 64G "$disk_64"
 truncate -s 16G "$disk_16"
@@ -124,6 +126,9 @@ assert_contains "$test_out" \
     'mkfs.vfat -F 32 -n KEELESP /dev/disk/by-partlabel/esp' "ESP mkfs"
 assert_contains "$test_out" "keel-a.efi /mnt/esp/EFI/Linux/keel-a+10.efi" \
     "ESP keel-a copy"
+assert_contains "$test_out" \
+    "keel-recovery.efi /mnt/esp/EFI/Linux/keel-recovery.efi" \
+    "ESP keel-recovery copy"
 assert_contains "$test_out" "default keel-a*" "ESP loader default"
 assert_contains "$test_out" "bootctl --esp-path=/mnt/esp install" \
     "ESP bootctl install"
@@ -190,6 +195,15 @@ run_install --disk "$disk_64" --source "$source_dir" --dry-run
 assert_status 2 "$test_status" "missing source status"
 assert_contains "$test_err" "keel-b.efi" "missing source name"
 mv "$source_dir/keel-b.missing" "$source_dir/keel-b.efi"
+
+# A source tree without the recovery entry must fail validation before the
+# plan prints anything, so nothing is written.
+mv "$source_dir/keel-recovery.efi" "$source_dir/keel-recovery.missing"
+run_install --disk "$disk_64" --source "$source_dir" --dry-run
+assert_status 2 "$test_status" "missing recovery source status"
+assert_contains "$test_err" "keel-recovery.efi" "missing recovery source name"
+assert_empty "$test_out" "missing recovery source writes nothing"
+mv "$source_dir/keel-recovery.missing" "$source_dir/keel-recovery.efi"
 
 printf 'not-a-pe' > "$source_dir/keel-a.efi"
 run_install --disk "$disk_64" --source "$source_dir" --dry-run
