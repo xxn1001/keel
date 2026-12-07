@@ -4,8 +4,8 @@ CPPFLAGS ?=
 LDFLAGS ?=
 
 CPPFLAGS += -I../lib
-SOURCES = main.c ../lib/keel/proc.c ../lib/keel/fs.c
-HEADERS = ../lib/keel/proc.h ../lib/keel/fs.h
+SOURCES = main.c merge.c ../lib/keel/proc.c ../lib/keel/fs.c
+HEADERS = merge.h ../lib/keel/proc.h ../lib/keel/fs.h
 
 all: keel-update
 
