@@ -17,12 +17,15 @@
   （证据 [`evidence/2026-12-04-m6-harness.md`](evidence/2026-12-04-m6-harness.md)）。
   **M3 已完成**：六个体积参数一处声明、`build.local` 与 `--*-size` 两级覆盖，
   校验在写盘之前（证据 [`evidence/2026-12-05-m3-sizes.md`](evidence/2026-12-05-m3-sizes.md)）。
+  **M5a 已完成**：`keel-update stage` 写非活动 root LV 和 UKI，不碰引导条目；
+  recovery 树同时带上 `lsblk`（证据 [`evidence/2026-12-07-m5a-stage.md`](evidence/2026-12-07-m5a-stage.md)）。
 
 ## 下一步
 
-**M5a 更新器：写非活动 LV**（`keel-update stage`，recovery 树同时补上 `lsblk`，
-后者是 M4 的全部代码量——块设备枚举用现成工具，不写 `--list`），
-随后 M5b 切槽与 bless、M5c `/etc` 三方合并、M7 审计+验收。
+**M5b 切槽与 recovery 入口**：ESP 上要有 `keel-recovery.efi`（运行中的系统才能
+`bootctl set-oneshot keel-recovery` 请求进 recovery），`stage` 收尾要 `set-oneshot
+keel-<target>+10.efi`，recovery init 要分派 `keel.mode=update`。
+之后 M5c `/etc` 三方合并、M7 审计+验收。
 顺序与依赖只在 [`releases/v0.2/design.md`](releases/v0.2/design.md) §4 维护。
 
 ## 还没定的

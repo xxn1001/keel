@@ -83,8 +83,8 @@ v0.1 证明了"装一次能启动"。但一个不能升级的系统，每次改�
 
 ```text
 out/
-  images/            Buildroot 的车间：bzImage、rootfs.erofs、keel-install
-                     （M5a 起还有 keel-update；payload/releases 的内容不变）
+  images/            Buildroot 的车间：bzImage、rootfs.erofs、keel-install、
+                     keel-update
   payload/           本轮构建的自包含交付物，10 个文件
   releases/<id>/     payload 的不可变快照（硬链接），带 build-id
 ```
