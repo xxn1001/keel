@@ -1,0 +1,7 @@
+config BR2_PACKAGE_KEEL_UPDATE
+	bool "keel-update"
+	depends on BR2_x86_64
+	help
+	  keel2 A/B updater. The binary is installed into the images
+	  directory and only the recovery tree picks it up; it never enters
+	  the system root.
